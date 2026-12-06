@@ -195,6 +195,24 @@ export const CONDITIONS: ConditionInfo[] = [
 
 export const conditionName = (id: ConditionId) => L(CONDITIONS.find((x) => x.id === id)!.name);
 
+const condKey = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z]+/g, ' ').trim();
+
+/**
+ * Qué implica un estado escrito como texto («Aturdido», «Stunned», «Envenenado 2r», «Agotamiento 3»): su nombre y sus
+ * efectos en las reglas de 2024, o null si no es un estado conocido (p. ej. un efecto como «Furia»).
+ */
+export function conditionByName(text: string): { title: string; short: string; effects: string[] } | null {
+  const k = condKey(text.replace(/\s+\d+\s*r?$/i, ''));
+  if (!k) return null;
+  if (k === 'agotamiento' || k === 'exhaustion' || k === 'agotado' || k === 'agotada' || k === 'exhausted') {
+    return { title: L({ es: 'Agotamiento', en: 'Exhaustion' }), short: L({ es: 'Penalizador a las pruebas d20 y menos Velocidad por cada nivel.', en: 'Penalty to D20 Tests and less Speed for each level.' }), effects: EXHAUSTION_INFO.map(L) };
+  }
+  // También en femenino («Aturdida», «Derribada»)
+  const keys = [k, k.replace(/a$/, 'o')];
+  const ci = CONDITIONS.find((x) => keys.includes(condKey(x.id)) || keys.includes(condKey(x.name.es)) || keys.includes(condKey(x.name.en)));
+  return ci ? { title: L(ci.name), short: L(ci.short), effects: ci.effects.map(L) } : null;
+}
+
 export const EXHAUSTION_INFO: Tr[] = [
   { es: 'Cada nivel de agotamiento resta 2 × nivel a todas tus pruebas d20 (ataques, pruebas de característica y salvaciones).', en: 'Each level of Exhaustion subtracts 2 × level from all your D20 Tests (attacks, ability checks and saving throws).' },
   { es: 'Tu Velocidad se reduce en 5 pies × nivel.', en: 'Your Speed is reduced by 5 feet × level.' },

@@ -10,6 +10,8 @@ import { create } from 'zustand';
 import { IMAGE_CATEGORIES, categoryLabel } from '../imageCategories';
 import { DoodleViewer } from './DoodleViewer';
 import { loadSharedImage, removeSharedImage, sharedImageBase64, stripDataUrl } from '../sharedImages';
+import { useParty } from '../party/client';
+import { PartyKills } from './PartyKills';
 
 /** Abrir el diario desde otra pantalla, ya en una carpeta (p. ej. «Compartido conmigo» desde Partida) */
 const useNotesNav = create<{ folderKey: string | null; tick: number }>(() => ({ folderKey: null, tick: 0 }));
@@ -459,6 +461,7 @@ function KillCount() {
   const removeKill = useStore((s) => s.removeKill);
   const [name, setName] = useState('');
   const [open, setOpen] = useState(false);
+  const view = useParty((s) => s.view);
   const groups = new Map<string, number>();
   for (const k of c.kills) groups.set(baseName(k.name), (groups.get(baseName(k.name)) ?? 0) + 1);
   const sorted = [...groups.entries()].sort((a, b) => b[1] - a[1]);
@@ -469,7 +472,7 @@ function KillCount() {
         <span className="grow">☠️ {T('Kill count', 'Kill count')}</span>
         <b className="kill-total">{c.kills.length}</b>
       </summary>
-      <p className="hint">{T(`Enemigos a los que ${c.name} ha dado el golpe final. Se apunta solo en el combate (también en la partida compartida, y se quita si se deshace el turno). Solo cuentan tus bajas.`, `Enemies ${c.name} landed the final blow on. Tracked automatically in combat (including the shared game, and removed if the turn is undone). Only your kills count.`)}</p>
+      <p className="hint">{T(`Enemigos a los que ${c.name} ha dado el golpe final. Se apunta solo en el combate (también en la partida compartida, y se quita si se deshace el turno). Aquí arriba van tus bajas; más abajo, las de todo el grupo.`, `Enemies ${c.name} landed the final blow on. Tracked automatically in combat (including the shared game, and removed if the turn is undone). Your kills are up here; the whole group's are further down.`)}</p>
       {sorted.length > 0 && (
         <div className="kill-groups">
           {sorted.map(([n, count]) => <span key={n} className="kill-chip">💀 {n} <b>×{count}</b></span>)}
@@ -490,6 +493,7 @@ function KillCount() {
         <input className="grow" value={name} placeholder={T('Añadir a mano: «Jefe orco»', 'Add manually: “Orc chief”')} onChange={(e) => setName(e.target.value)} />
         <button className="btn" disabled={!name.trim()} onClick={() => { addKill(name); setName(''); }}>＋</button>
       </div>
+      {view && view.you.role !== 'viewer' && <PartyKills view={view} bare />}
     </details>
   );
 }

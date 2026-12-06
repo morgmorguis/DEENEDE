@@ -6,6 +6,9 @@ import { Section } from './common';
 import { T, locale } from '../i18n';
 import { setGiveFocus } from './Treasure';
 import { useStore } from '../store';
+import { useState, type ReactNode } from 'react';
+import { MemberSheetModal } from './SheetViewer';
+import { CondChip } from './CondChip';
 
 /** DM: dar Inspiración heroica a un jugador (le llega a la ficha como una entrega) */
 export function InspireButton({ m }: { m: Member }) {
@@ -40,10 +43,12 @@ function PlayerCard({ m }: { m: Member }) {
   const pct = s.hpMax > 0 ? Math.max(0, Math.min(100, (s.hp / s.hpMax) * 100)) : 0;
   const tempPct = s.hpMax > 0 ? Math.min(100 - pct, (s.temp / s.hpMax) * 100) : 0;
   return (
+    <SheetHolder m={m}>{(open) => (
     <div className={`group-card ${m.online ? '' : 'offline'} ${s.dead ? 'dead' : s.hp === 0 ? 'down' : ''}`}>
       <div className="row">
         <b className="grow">{m.online ? '🟢' : '⚪'} {s.name}</b>
         <span className="small muted">{s.species} {s.className} {s.level}</span>
+        <button className="btn small" title={T('Ver su ficha (la del inicio de su último combate)', 'See their sheet (as of the start of their last combat)')} onClick={open}>📜</button>
         <InspireButton m={m} />
         <button className="btn small" title={T('Dar monedas u objetos', 'Give coins or items')} onClick={() => { setGiveFocus(m.id); window.dispatchEvent(new CustomEvent('dnd-tab', { detail: 'treasure' })); }}>🎁</button>
       </div>
@@ -64,7 +69,7 @@ function PlayerCard({ m }: { m: Member }) {
       {(s.conditions.length > 0 || s.concentration || s.deathSaves) && (
         <div className="group-conds">
           {s.concentration && <span className="cond-chip conc">🧠 {s.concentration}</span>}
-          {s.conditions.map((c) => <span key={c} className="cond-chip">{c}</span>)}
+          {s.conditions.map((c) => <CondChip key={c} name={c} />)}
           {s.deathSaves && <span className="cond-chip bad">💀 {s.deathSaves.success}✓ {s.deathSaves.fail}✗</span>}
         </div>
       )}
@@ -80,7 +85,14 @@ function PlayerCard({ m }: { m: Member }) {
       )}
       {(s.items?.length ?? 0) > 0 && <div className="group-line small"><span className="muted">{T('Objetos', 'Items')}</span> {s.items!.join(' · ')}</div>}
     </div>
+    )}</SheetHolder>
   );
+}
+
+/** Guarda si está abierta la ficha del jugador (la que subió al empezar su último combate) */
+function SheetHolder({ m, children }: { m: Member; children: (open: () => void) => ReactNode }) {
+  const [on, setOn] = useState(false);
+  return <>{children(() => setOn(true))}{on && <MemberSheetModal member={m} onClose={() => setOn(false)} />}</>;
 }
 
 export function DmGroupTab() {

@@ -6,6 +6,7 @@ import { useParty } from '../party/client';
 import { useStore } from '../store';
 import type { EncounterEntry, PreparedEncounter, RosterEntry } from '../party/protocol';
 import { MONSTERS, searchMonsters } from '../party/monsters';
+import { attacksNote, joinAttacks, splitAttacks } from '../party/rosterAttacks';
 import { ENEMY_COLORS, setPrepFocus } from './Party';
 import { LootEditor } from './Treasure';
 import { encounterTemplateCsv, encountersRows, importEncounterFile, parseDelimited, rowsToEncounters } from '../party/encounterImport';
@@ -28,13 +29,17 @@ const empty = (kind: RosterEntry['kind']): RosterEntry => ({ id: '', name: '', k
 function EntryModal({ entry, onClose }: { entry: RosterEntry; onClose: () => void }) {
   const send = useParty((s) => s.send);
   const [f, setF] = useState(entry);
+  // Una caja por ataque (se guardan uno por línea); siempre hay al menos una
+  const [atks, setAtks] = useState<string[]>(() => { const l = splitAttacks(entry.attacks); return l.length ? l : ['']; });
+  const [focusAtk, setFocusAtk] = useState(-1);
   const num = (v: string) => (v.trim() === '' ? null : Number(v));
   const [mq, setMq] = useState('');
   const [base, setBase] = useState<{ hp: number | null; ac: number | null } | null>(null);
   const fromMonster = (id: string) => {
     const m = MONSTERS.find((x) => x.id === id);
     if (m) {
-      setF({ ...f, name: f.name || L(m.name), level: `${T('VD', 'CR')} ${m.cr}`, hpMax: m.hp, ac: m.ac, initBonus: m.init, monster: m.id, attacks: f.attacks || (m.atk ? `${L(m.atk[0])} ${m.atk[1] >= 0 ? '+' : ''}${m.atk[1]}, ${m.atk[2]}` : '') });
+      setF({ ...f, name: f.name || L(m.name), level: `${T('VD', 'CR')} ${m.cr}`, hpMax: m.hp, ac: m.ac, initBonus: m.init, monster: m.id });
+      if (m.atk && !atks.some((a) => a.trim())) setAtks([`${L(m.atk[0])} ${m.atk[1] >= 0 ? '+' : ''}${m.atk[1]}, ${m.atk[2]}`]);
       setBase({ hp: m.hp, ac: m.ac });
     }
   };
@@ -71,7 +76,19 @@ function EntryModal({ entry, onClose }: { entry: RosterEntry; onClose: () => voi
         <button className="btn small" onClick={() => power(1.5, 1)}>{T('Fuerte', 'Strong')}</button>
         <button className="btn small" onClick={() => power(2, 2)}>{T('Élite', 'Elite')}</button>
       </div>
-      <label className="field">{T('Ataques (nombre, bonificador, daño)', 'Attacks (name, bonus, damage)')}<input value={f.attacks ?? ''} placeholder={T('Cimitarra +4, 1d6+2 cortante; Arco corto +4, 1d6+2', 'Scimitar +4, 1d6+2 slashing; Shortbow +4, 1d6+2')} onChange={(e) => setF({ ...f, attacks: e.target.value })} /></label>
+      <div className="field atk-list">
+        <span>{T('Ataques (nombre, bonificador, daño), uno por caja', 'Attacks (name, bonus, damage), one per box')}</span>
+        {atks.map((a, i) => (
+          <div key={i} className="row atk-row">
+            <input className="grow" value={a} autoFocus={i === focusAtk} aria-label={T(`Ataque ${i + 1}`, `Attack ${i + 1}`)}
+              placeholder={i === 0 ? T('Cimitarra +4, 1d6+2 cortante', 'Scimitar +4, 1d6+2 slashing') : T('Arco corto +4, 1d6+2 perforante', 'Shortbow +4, 1d6+2 piercing')}
+              onChange={(e) => setAtks(atks.map((x, j) => (j === i ? e.target.value : x)))}
+              onKeyDown={(e) => { if (e.key === 'Enter' && a.trim()) { e.preventDefault(); setFocusAtk(atks.length); setAtks([...atks, '']); } }} />
+            {atks.length > 1 && <button className="icon-btn" aria-label={T(`Quitar el ataque ${i + 1}`, `Remove attack ${i + 1}`)} title={T('Quitar este ataque', 'Remove this attack')} onClick={() => { setFocusAtk(-1); setAtks(atks.filter((_, j) => j !== i)); }}>✕</button>}
+          </div>
+        ))}
+        <button className="btn small atk-add" onClick={() => { setFocusAtk(atks.length); setAtks([...atks, '']); }}>＋ {T('Añadir ataque', 'Add attack')}</button>
+      </div>
       <label className="field">{T('Equipo', 'Equipment')}<input value={f.equipment ?? ''} placeholder={T('Cota de mallas, escudo, 12 po, llave de la torre', 'Chain mail, shield, 12 gp, tower key')} onChange={(e) => setF({ ...f, equipment: e.target.value })} /></label>
       <div className="color-row">
         <span className="small muted">{T('Color en el combate', 'Color in combat')}</span>
@@ -81,7 +98,7 @@ function EntryModal({ entry, onClose }: { entry: RosterEntry; onClose: () => voi
       <label className="field">{T('Notas (secretos, motivaciones, tácticas…)', 'Notes (secrets, motives, tactics…)')}<textarea value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></label>
       <div className="row">
         {entry.id && <button className="btn danger" onClick={async () => { if (await askOk(T(`¿Borrar a ${entry.name}?`, `Delete ${entry.name}?`))) { send({ t: 'rosterRemove', id: entry.id }); onClose(); } }}>{T('Borrar', 'Delete')}</button>}
-        <button className="btn primary grow" disabled={!f.name.trim()} onClick={() => { send({ t: 'rosterSave', entry: f }); onClose(); }}>{T('Guardar', 'Save')}</button>
+        <button className="btn primary grow" disabled={!f.name.trim()} onClick={() => { send({ t: 'rosterSave', entry: { ...f, attacks: joinAttacks(atks) } }); onClose(); }}>{T('Guardar', 'Save')}</button>
       </div>
     </Modal>
   );
@@ -159,7 +176,7 @@ function EncounterModal({ encounter, onClose }: { encounter: PreparedEncounter; 
   };
   const addRoster = (id: string) => {
     const r = view?.roster.find((x) => x.id === id);
-    if (r) setF({ ...f, entries: [...f.entries, { ...newEntry(), name: r.name, kind: r.kind, hpMax: r.hpMax, ac: r.ac, initBonus: r.initBonus, monster: r.monster, color: r.color, cr: r.level.match(/(?:VD|CR)\s*([\d/]+)/i)?.[1], notes: [r.notes, r.attacks && `⚔️ ${r.attacks}`, r.equipment && `🎒 ${r.equipment}`].filter(Boolean).join('\n') }] });
+    if (r) setF({ ...f, entries: [...f.entries, { ...newEntry(), name: r.name, kind: r.kind, hpMax: r.hpMax, ac: r.ac, initBonus: r.initBonus, monster: r.monster, color: r.color, cr: r.level.match(/(?:VD|CR)\s*([\d/]+)/i)?.[1], notes: [r.notes, attacksNote(r.attacks), r.equipment && `🎒 ${r.equipment}`].filter(Boolean).join('\n') }] });
   };
   return (
     <Modal title={encounter.name || T('Nuevo encuentro', 'New encounter')} onClose={onClose}>

@@ -3,6 +3,35 @@
 Todos los cambios de la app, del más reciente al más antiguo. Las versiones siguen el orden en que se
 publicaron los APK en GitHub Actions.
 
+## 0.33.0 · 6 dic 2026 — Combate en su pestaña, varios objetivos, estados con explicación y kill count del grupo
+
+**Combate compartido (jugador)**
+- **Todo el combate está en la pestaña ⚔️ Combate**: orden de turnos, tus acciones, tu magia y el registro. Al aceptar el combate la app te lleva allí; en Partida queda un aviso con un botón para ir.
+- **Varios objetivos a la vez** con conjuros, ataques y curas: cada objetivo tiene su casilla de daño o curación y, en el daño, ✅ impacta · ½ supera la salvación · ❌ falla. Si dejas una casilla vacía se usa la cantidad de arriba.
+- **Aliados y enemigos separados** al elegir objetivo. Al curar, los aliados salen primero (también los caídos) y se suma la vida que pongas a cada uno.
+- **Ves cómo están los enemigos** (ileso, herido, ensangrentado, caído) sin ver su vida.
+- **Tu magia al lanzar**: característica y modificador, ataque de conjuro, CD y espacios que te quedan. El conjuro trae sus dados (con el espacio que uses y tu nivel en los trucos) y su texto de las reglas de 2024. Con los de salvación (Manos ardientes, Risa horrible…) ya no se pide tirada de ataque.
+- **Estados con explicación**: pasa el ratón por encima (o tócalo) de Incapacitado, Aturdido, Derribado… para ver qué implica.
+- **🗗 Ventanita del registro**: el registro del combate en una ventana pequeña que se queda a la vista en cualquier pestaña.
+- **Notas en el registro**: toca el ✏️ de una acción tuya para añadirle una nota que ve todo el grupo (el DM puede anotar cualquiera).
+
+**Iniciativa**
+- **Empates por Destreza**: si dos sacan lo mismo va antes quien tiene más Destreza, sea aliado o enemigo (los monstruos sin dato se calculan con su bonificador). También en el combate en solitario (nueva casilla «Destreza» al añadir a alguien).
+
+**Conjuros 2024**
+- Se reconocen los nombres del Manual de 2024 (Risa horrible de Tasha, Disco flotante de Tenser…) y las fichas antiguas se ponen al día al abrirlas (nivel, tiempo, alcance, componentes, concentración). La explicación enseña primero las reglas de 2024 y después tus notas.
+
+**DM**
+- **Toca la cara de un jugador** (Partida o 📜 en Grupo) para ver su ficha tal como entró en su último combate. Se sube sola al empezar cada combate.
+- **Una caja por ataque** en los personajes preparados (Personajes → aliado o enemigo): empiezas con una y añades las que quieras con **＋ Añadir ataque** (o pulsando Intro); la ✕ quita una. En el combate cada ataque sale en su propia línea de las notas. Los personajes antiguos, con los ataques separados por «;», se reparten solos en cajas.
+
+**Imágenes compartidas (DM)**
+- En la pestaña **Campaña → 🖼️ Imágenes compartidas** el DM tiene todo lo que ya ha enseñado (o todas sus imágenes), con categorías y buscador: tócala para verla en grande, **🔁 Enseñar otra vez** a los mismos o **👥** para cambiar con quién. Ya no hay que subirla ni buscarla de nuevo.
+- Cuando el DM vuelve a enseñar una imagen, a los jugadores les sale otra vez el aviso aunque ya la tengan en el diario (no se guarda dos veces).
+
+**Kill count del grupo**
+- Las bajas se apuntan para todos: un apartado por personaje (cada jugador y los aliados del DM, como Boblin) con su total, en **Partida** y en el **diario**. Al deshacer el turno se quitan. Las de enemigos ocultos solo las ve el DM.
+
 ## 0.32.0 · 24 nov 2026 — Tiradas del DM, inspiración, tablón de la campaña y tienda
 
 **Tiradas**

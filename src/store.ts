@@ -7,6 +7,7 @@ import type { ItemData } from './rules/items';
 import type { BackupExtras } from './backup';
 import { SELF_ID, applyCommand, runQuickRoll, sortOrder, type ApplyResult, type Command } from './rules/engine';
 import { activeReminders } from './rules/calc';
+import { abilityScores } from './rules/gear';
 import { DEFAULT_MODEL } from './config';
 import { mergeCharacters } from './backup';
 import { setLang, T, type Lang } from './i18n';
@@ -263,7 +264,7 @@ export const useStore = create<State>()(
         c.combat.turn = Math.max(0, c.combat.order.findIndex((x) => x.id === current));
       }),
       sortByInitiative: () => get().update((c) => {
-        const sorted = sortOrder(c.combat.order, c.combat.turn);
+        const sorted = sortOrder(c.combat.order, c.combat.turn, abilityScores(c).scores.dex);
         Object.assign(c.combat, sorted, c.combat.begun ? {} : { turn: 0 });
       }),
       combatAction: ({ actorId, kind, targetId, amount, roll }) => {

@@ -1,9 +1,10 @@
 // Pestaña «Partida»: unirse a la partida del DM, ver la party, jugar el combate compartido por turnos,
 // consultar el registro y (si eres el DM) organizarlo todo, incluidos monstruos ocultos.
 import { useEffect, useMemo, useState } from 'react';
+import { create } from 'zustand';
 import { useChar, useStore } from '../store';
 import { DEFAULT_SERVER, ERRORS, addSharedNotes, downloadAllSheets, fetchSavedSheet, findServer, httpBase, summaryOf, useParty } from '../party/client';
-import type { CarriedLoot, CombatantView, GameMode, HpState, LogEvent, RoomView } from '../party/protocol';
+import type { CarriedLoot, CombatantView, GameMode, HpState, LogEvent, Member, RoomView } from '../party/protocol';
 import { mergeLoot, splitLoot } from '../party/encounterImport';
 import { NO_COINS, coinsText, hasCoins, itemLine } from '../rules/items';
 import { saveBackupFile } from '../backup';
@@ -13,7 +14,11 @@ import { Modal, Pips, Section } from './common';
 import { CONDITIONS } from '../rules/srd';
 import { encounterDifficulty } from '../party/difficulty';
 import { Consumables } from './Consumables';
-import { BundleList, LootEditor, MyGifts } from './Treasure';
+import { BundleList, LootEditor, MyGifts, useSharedChar } from './Treasure';
+import { CondChip } from './CondChip';
+import { MagicSummary } from './MagicSummary';
+import { MemberSheetModal } from './SheetViewer';
+import { PartyKills } from './PartyKills';
 import { TurnPanel, actionName } from './CombatActions';
 import { combatTranscript, lastCombat, localNarrative } from '../party/narrative';
 import { describeError, narrateCombatWithClaude } from '../ai';
@@ -164,6 +169,11 @@ function JoinForm() {
 // ---------- Registro ----------
 
 export function logLine(ev: LogEvent, dm: boolean): string {
+  const line = baseLine(ev, dm);
+  return ev.note ? `${line} · 📝 ${ev.note}` : line;
+}
+
+function baseLine(ev: LogEvent, dm: boolean): string {
   void dm;
   const roll = ev.roll != null ? T(` (tirada ${ev.roll})`, ` (roll ${ev.roll})`) : '';
   const after = ev.after ? ` → ${ev.after}` : '';
@@ -233,29 +243,87 @@ function NarrativeModal({ view, onClose }: { view: RoomView; onClose: () => void
   );
 }
 
+/** ¿Puedo añadir una nota a esta entrada del registro? El DM, a cualquier acción; el jugador, a las de su personaje */
+function canNote(view: RoomView, ev: LogEvent): boolean {
+  if (ev.undone || !['hit', 'miss', 'heal', 'hurt', 'other', 'down'].includes(ev.kind) || !ev.actorId) return false;
+  if (view.you.role === 'dm') return true;
+  return view.you.role === 'player' && (ev.ownerId === view.you.id || view.encounter.order.some((c) => c.id === ev.actorId && c.kind === 'pc' && c.ownerId === view.you.id));
+}
+
+/** Añadir o cambiar la nota de una entrada del registro (sale para todos) */
+async function editLogNote(ev: LogEvent) {
+  const text = await askText(T('Nota para esta acción (la ve todo el grupo en el registro)', 'Note for this action (the whole group sees it in the log)'), ev.note ?? '', T('El goblin cae por el barranco', 'The goblin falls down the ravine'), true);
+  if (text === null) return;
+  useParty.getState().send({ t: 'logNote', id: ev.id, text });
+}
+
+/** Registro en una ventanita flotante, siempre a la vista durante el combate (se recuerda en este dispositivo) */
+const MINI_LOG_KEY = 'di-en-di-registro-flotante';
+const useMiniLog = create<{ open: boolean; toggle: () => void }>((set, get) => ({
+  open: (() => { try { return localStorage.getItem(MINI_LOG_KEY) === '1'; } catch { return false; } })(),
+  toggle: () => {
+    const open = !get().open;
+    try { localStorage.setItem(MINI_LOG_KEY, open ? '1' : '0'); } catch { /* sin almacenamiento */ }
+    set({ open });
+  },
+}));
+
+function LogList({ view, events, compact = false }: { view: RoomView; events: LogEvent[]; compact?: boolean }) {
+  const dm = view.you.role === 'dm';
+  return (
+    <ol className={`party-log ${compact ? 'compact' : ''}`}>
+      {[...events].reverse().map((ev) => (
+        <li key={ev.id} className={`${ev.kind} ${ev.undone ? 'undone' : ''}`}>
+          {!compact && <span className="log-time">{new Date(ev.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}</span>} {logLine(ev, dm)}
+          {canNote(view, ev) && <button className="log-note-btn" title={ev.note ? T('Cambiar la nota', 'Edit the note') : T('Añadir una nota', 'Add a note')} aria-label={T('Nota', 'Note')} onClick={() => void editLogNote(ev)}>✏️</button>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Ventanita del registro: las últimas entradas del combate, encima de todo, en cualquier pestaña */
+export function MiniLog() {
+  const open = useMiniLog((s) => s.open);
+  const toggle = useMiniLog((s) => s.toggle);
+  const view = useParty((s) => s.view);
+  const [small, setSmall] = useState(false);
+  if (!open || !view || !view.encounter.active || (view.encounter.phase === 'prep' && view.you.role !== 'dm')) return null;
+  const lastStart = view.log.map((e) => e.kind).lastIndexOf('start');
+  const events = (lastStart < 0 ? view.log : view.log.slice(lastStart)).slice(-30);
+  return (
+    <div className={`mini-log ${small ? 'folded' : ''}`} role="log" aria-label={T('Registro del combate', 'Combat log')}>
+      <div className="mini-log-head">
+        <b className="grow">📜 {T('Registro', 'Log')} · {T('ronda', 'round')} {view.encounter.round}</b>
+        <button className="icon-btn" title={small ? T('Abrir', 'Expand') : T('Plegar', 'Fold')} onClick={() => setSmall(!small)}>{small ? '▴' : '▾'}</button>
+        <button className="icon-btn" title={T('Cerrar la ventanita', 'Close the window')} aria-label={T('Cerrar', 'Close')} onClick={toggle}>✕</button>
+      </div>
+      {!small && (events.length ? <LogList view={view} events={events} compact /> : <p className="muted small">{T('Aún no ha pasado nada.', 'Nothing has happened yet.')}</p>)}
+    </div>
+  );
+}
+
 function CombatLog({ view }: { view: RoomView }) {
   const [story, setStory] = useState(false);
-  const addNote = useStore((s) => s.addNote);
-  const c = useChar();
-  const dm = view.you.role === 'dm';
   const [all, setAll] = useState(false);
+  const mini = useMiniLog((s) => s.open);
+  const toggleMini = useMiniLog((s) => s.toggle);
   // El último combate: desde el último «empieza el combate»
   const lastStart = view.log.map((e) => e.kind).lastIndexOf('start');
   const events = all || lastStart < 0 ? view.log : view.log.slice(lastStart);
   const [report, setReport] = useState(false);
-  void addNote; void c;
+  const inCombat = view.encounter.active && (view.encounter.phase !== 'prep' || view.you.role === 'dm');
   return (
-    <Section title={T('Registro del combate', 'Combat log')} right={<span className="row"><button className="btn small" disabled={!events.length} onClick={() => setStory(true)}>📖 {T('Resumen', 'Story')}</button><button className="btn small" disabled={!events.length} onClick={() => setReport(true)}>📜 {T('Informe', 'Report')}</button></span>}>
+    <Section title={T('Registro del combate', 'Combat log')} right={<span className="row">
+      {inCombat && <button className={`btn small ${mini ? 'primary' : ''}`} title={T('Ver el registro en una ventanita siempre visible', 'Show the log in a small always-visible window')} onClick={toggleMini}>🗗 {T('Ventanita', 'Pop-up')}</button>}
+      <button className="btn small" disabled={!events.length} onClick={() => setStory(true)}>📖 {T('Resumen', 'Story')}</button>
+      <button className="btn small" disabled={!events.length} onClick={() => setReport(true)}>📜 {T('Informe', 'Report')}</button>
+    </span>}>
       {story && <NarrativeModal view={view} onClose={() => setStory(false)} />}
       {report && <CombatReportModal view={view} onClose={() => setReport(false)} />}
       {events.length === 0 && <p className="muted">{T('Aún no ha pasado nada.', 'Nothing has happened yet.')}</p>}
-      <ol className="party-log">
-        {[...events].reverse().map((ev) => (
-          <li key={ev.id} className={`${ev.kind} ${ev.undone ? 'undone' : ''}`}>
-            <span className="log-time">{new Date(ev.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}</span> {logLine(ev, dm)}
-          </li>
-        ))}
-      </ol>
+      {events.some((ev) => canNote(view, ev)) && <p className="hint">✏️ {T('Toca el lápiz de una acción tuya para añadirle una nota.', 'Tap the pencil on one of your actions to add a note.')}</p>}
+      <LogList view={view} events={events} />
       {lastStart > 0 && <button className="p-link" onClick={() => setAll(!all)}>{all ? T('Ver solo el último combate', 'Show only the last combat') : T('Ver combates anteriores', 'Show earlier combats')}</button>}
     </Section>
   );
@@ -514,7 +582,7 @@ function TimedConditions({ c }: { c: CombatantView }) {
       <span>{T('Condiciones y efectos', 'Conditions & effects')}</span>
       <div className="target-chips">
         {list.map((x, i) => (
-          <span key={i} className="cond-chip">{x.name}{x.rounds != null ? ` · ${x.rounds}r` : ''} <button className="link" aria-label={T('Quitar', 'Remove')} onClick={() => setList(list.filter((_, j) => j !== i))}>✕</button></span>
+          <span key={i} className="cond-wrap"><CondChip name={x.name}>{x.name}{x.rounds != null ? ` · ${x.rounds}r` : ''}</CondChip> <button className="link" aria-label={T('Quitar', 'Remove')} onClick={() => setList(list.filter((_, j) => j !== i))}>✕</button></span>
         ))}
         {!list.length && <span className="muted small">{T('Ninguna', 'None')}</span>}
       </div>
@@ -602,8 +670,8 @@ function Lobby({ view }: { view: RoomView }) {
         {(s.conditions.length > 0 || s.concentration || (s.exhaustion ?? 0) > 0) && (
           <div className="chips">
             {s.concentration && <span className="cond-chip conc">🧠 {s.concentration}</span>}
-            {(s.exhaustion ?? 0) > 0 && <span className="cond-chip bad">😩 {T('Agotamiento', 'Exhaustion')} {s.exhaustion}</span>}
-            {s.conditions.map((x, i) => <span key={i} className="cond-chip">{x}</span>)}
+            {(s.exhaustion ?? 0) > 0 && <CondChip name={T('Agotamiento', 'Exhaustion')} className="bad">😩 {T('Agotamiento', 'Exhaustion')} {s.exhaustion}</CondChip>}
+            {s.conditions.map((x, i) => <CondChip key={i} name={x} />)}
           </div>
         )}
         {(s.items?.length ?? 0) > 0 && <p className="small"><b>🎒 {T('Equipo', 'Gear')}:</b> {s.items!.join(' · ')}</p>}
@@ -735,13 +803,13 @@ function OrderList({ view, onEdit }: { view: RoomView; onEdit?: (c: CombatantVie
             {(() => {
               // Condiciones de la criatura, y de los jugadores las de su ficha, concentración y salvaciones de muerte
               const sum = c.kind === 'pc' ? view.members.find((m) => m.id === c.ownerId)?.summary : undefined;
-              const conds = [...(c.conditions ?? []).map((x) => `${x.name}${x.rounds != null ? ` ${x.rounds}r` : ''}`), ...(sum?.conditions ?? [])];
+              const conds = [...(c.conditions ?? []).map((x) => ({ name: x.name, label: `${x.name}${x.rounds != null ? ` ${x.rounds}r` : ''}` })), ...(sum?.conditions ?? []).map((x) => ({ name: x, label: x }))];
               if (!conds.length && !sum?.concentration && !sum?.deathSaves && !(dm && c.counters?.length)) return null;
               return (
                 <span className="po-extra">
                   {sum?.deathSaves && <span className="cond-chip bad">💀 {sum.hpHidden ? T('salvaciones de muerte', 'death saves') : `${sum.deathSaves.success}✓ ${sum.deathSaves.fail}✗`}</span>}
                   {sum?.concentration && <span className="cond-chip conc">🧠 {sum.concentration}</span>}
-                  {conds.map((x, i) => <span key={i} className="cond-chip">{x}</span>)}
+                  {conds.map((x, i) => <CondChip key={i} name={x.name}>{x.label}</CondChip>)}
                   {dm && c.counters?.map((ct) => <span key={ct.id} className="cond-chip counter" title={ct.label}>{ct.label.split(' ')[0]} {ct.max - ct.used}/{ct.max}</span>)}
                 </span>
               );
@@ -1002,6 +1070,35 @@ export function DmCombatTab() {
   );
 }
 
+/** Pestaña «Combate» del jugador con un combate compartido: antesala o turnos, tus tiradas pendientes, tu magia y el registro */
+export function PlayerCombatTab() {
+  const view = useParty((s) => s.view);
+  const c = useSharedChar();
+  if (!view) return <div className="tab"><p className="muted">{T('Conectando con la partida…', 'Connecting to the game…')}</p></div>;
+  const caster = !!c.spellAbility || c.spells.length > 0;
+  return (
+    <div className="tab dm-combat player-combat">
+      <div className="dm-combat-main">
+        <PendingRolls view={view} />
+        <SharedCombat view={view} />
+        {caster && view.encounter.phase === 'running' && <Section title={T('✨ Tu magia', '✨ Your magic')}><MagicSummary c={c} /></Section>}
+      </div>
+      <div className="dm-combat-side"><CombatLog view={view} /></div>
+    </div>
+  );
+}
+
+/** Jugador en «Partida» con un combate lanzado: el combate se juega en su pestaña */
+function PlayerCombatCard({ view }: { view: RoomView }) {
+  const e = view.encounter;
+  return (
+    <Section title={T('⚔️ Combate en marcha', '⚔️ Combat in progress')} className="combat-card">
+      <p className="small">{e.phase === 'setup' ? T('El DM ha lanzado un combate: revisa tu estado y marca «Listo» en la pestaña Combate.', 'The DM launched a combat: check your status and tap “Ready” in the Combat tab.') : T(`${e.title ? `${e.title} · ` : ''}Ronda ${e.round}. Ataca, lanza conjuros y sigue el registro en la pestaña Combate.`, `${e.title ? `${e.title} · ` : ''}Round ${e.round}. Attack, cast spells and follow the log in the Combat tab.`)}</p>
+      <button className="btn primary" onClick={() => window.dispatchEvent(new CustomEvent('dnd-tab', { detail: 'combat' }))}>⚔️ {T('Ir a la pestaña Combate', 'Go to the Combat tab')}</button>
+    </Section>
+  );
+}
+
 // ---------- Pestaña ----------
 
 export function PartyTab() {
@@ -1013,6 +1110,7 @@ export function PartyTab() {
   useEffect(() => {
     if (conn && status === 'off') useParty.getState().connect(conn);
   }, [conn, status]);
+  const [sheetOf, setSheetOf] = useState<Member | null>(null);
   if (!conn) return <JoinForm />;
   const dm = view?.you.role === 'dm';
   return (
@@ -1026,8 +1124,9 @@ export function PartyTab() {
       {view && dm && <GamePanel view={view} />}
       {view && dm && view.open && <TvLink view={view} />}
       {view && !dm && <PendingRolls view={view} />}
-      {/* Jugador en combate: el combate (antesala o turnos) va lo primero */}
-      {view && !dm && view.encounter.active && <SharedCombat view={view} />}
+      {/* Jugador en combate: se juega en la pestaña Combate; aquí, el acceso directo */}
+      {view && !dm && view.encounter.active && <PlayerCombatCard view={view} />}
+      {sheetOf && <MemberSheetModal member={view?.members.find((m) => m.id === sheetOf.id) ?? sheetOf} onClose={() => setSheetOf(null)} />}
       {view && (
         <>
           <Section title={T('Party', 'Party')}>
@@ -1038,13 +1137,20 @@ export function PartyTab() {
               </label>
             )}
             {!dm && view.you.role === 'player' && !view.settings?.showPartyHp && <p className="hint">{T('El DM no muestra la vida de tus compañeros: solo ves si están heridos o ensangrentados.', 'The DM doesn’t show your allies’ HP: you only see if they’re hurt or bloodied.')}</p>}
+            {dm && view.members.some((m) => m.role === 'player') && <p className="hint">📄 {T('Toca la cara de un jugador para ver su ficha tal como entró en su último combate.', 'Tap a player’s face to see their sheet as it was when they entered their last combat.')}</p>}
             <div className="party-members">
               {view.members.filter((m) => m.role === 'player').map((m) => (
                 <div key={m.id} className={`member ${m.online ? '' : 'offline'}`}>
                   <b className="member-head">
-                    <span className={`member-face ${m.online ? 'on' : 'off'}`} title={m.online ? T('Conectado', 'Online') : T('Desconectado', 'Offline')}>
-                      {m.summary?.face ? <img src={m.summary.face} alt="" /> : (m.summary?.name ?? m.name).trim().charAt(0).toUpperCase() || '?'}
-                    </span>
+                    {dm ? (
+                      <button className={`member-face face-btn ${m.online ? 'on' : 'off'}`} title={T('Ver su ficha (la del inicio de su último combate)', 'See their sheet (as of the start of their last combat)')} aria-label={T(`Ficha de ${m.summary?.name ?? m.name}`, `${m.summary?.name ?? m.name}’s sheet`)} onClick={() => setSheetOf(m)}>
+                        {m.summary?.face ? <img src={m.summary.face} alt="" /> : (m.summary?.name ?? m.name).trim().charAt(0).toUpperCase() || '?'}
+                      </button>
+                    ) : (
+                      <span className={`member-face ${m.online ? 'on' : 'off'}`} title={m.online ? T('Conectado', 'Online') : T('Desconectado', 'Offline')}>
+                        {m.summary?.face ? <img src={m.summary.face} alt="" /> : (m.summary?.name ?? m.name).trim().charAt(0).toUpperCase() || '?'}
+                      </span>
+                    )}
                     <span className="grow">{m.summary?.name ?? m.name}</span>
                     {m.summary?.inspiration && !dm && <span title={T('Inspiración heroica', 'Heroic Inspiration')}>✨</span>}
                     {dm && <InspireButton m={m} />}
@@ -1058,7 +1164,7 @@ export function PartyTab() {
                   {m.summary ? (
                     <span className="small">
                       {m.summary.species} {m.summary.className} {m.summary.level}{!m.summary.hpHidden && <> · ❤️ {m.summary.hp}/{m.summary.hpMax}{m.summary.temp ? ` +${m.summary.temp}` : ''}</>} · {T('CA', 'AC')} {m.summary.ac} · 👁️ {m.summary.passive}
-                      {m.summary.conditions.length > 0 && <> · <span className="warn">{m.summary.conditions.join(', ')}</span></>}
+                      {m.summary.conditions.length > 0 && <> · {m.summary.conditions.map((x, i) => <CondChip key={i} name={x} className="warn" />)}</>}
                     </span>
                   ) : <span className="small muted">{T('Sin ficha', 'No sheet')}</span>}
                   {m.summary && m.summary.name !== m.name && <span className="tiny muted">{m.name}</span>}
@@ -1078,8 +1184,9 @@ export function PartyTab() {
           <SharedGallery view={view} />
           <MyGifts view={view} />
           {view.you.role === 'player' && <SharedWithMe />}
+          {view.you.role !== 'viewer' && <PartyKills view={view} />}
           <RollLog view={view} />
-          {!dm && <CombatLog view={view} />}
+          {!dm && !view.encounter.active && <CombatLog view={view} />}
         </>
       )}
     </div>

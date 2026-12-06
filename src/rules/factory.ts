@@ -3,6 +3,7 @@ import { abilityMods, mod } from './calc';
 import { CLASSES, DEFAULT_FOLDERS, RESOURCE_NAMES, SKILLS, classById, pactSlotsFor, slotsFor } from './srd';
 import { CLASS_PROFS } from './progression';
 import { L, T } from '../i18n';
+import { refreshSpell } from './spells';
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -107,6 +108,8 @@ export function normalizeCharacter(raw: Partial<Character> & Record<string, unkn
   c.items = Array.isArray(raw.items) ? raw.items : [];
   c.giftsReceived = Array.isArray(raw.giftsReceived) ? raw.giftsReceived : [];
   c.attunement = [0, 1, 2].map((i) => raw.attunement?.[i] ?? '');
+  // Conjuros con los datos de 2024 de la base (las fichas importadas o antiguas podían traer los de 2014)
+  c.spells = (Array.isArray(raw.spells) ? raw.spells : base.spells).map(refreshSpell);
   if (!c.classId && c.className) c.classId = classById(c.className)?.id ?? '';
   c.resources = (c.resources ?? []).map((r: Resource) => ({ ...r, key: r.key ?? LEGACY_RESOURCE_KEYS[r.name.toLowerCase()] }));
   c.noteFolders = raw.noteFolders?.length ? raw.noteFolders : base.noteFolders;

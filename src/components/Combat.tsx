@@ -9,6 +9,7 @@ import { ExplainModal, longPress } from './InfoBubble';
 import { useFx } from './Transition';
 import { Consumables } from './Consumables';
 import { L, T } from '../i18n';
+import { MagicSummary } from './MagicSummary';
 
 export function CombatTab() {
   const c = useChar();
@@ -93,6 +94,7 @@ export function CombatTab() {
 
       {(c.spells.length > 0 || c.spellAbility) && (
         <Section title={T('Conjuros', 'Spells')} right={c.spellAbility ? <span className="small muted">{T('CD', 'DC')} {spellSaveDc(c)} · {fmt(spellAttack(c)!)}</span> : undefined}>
+          <MagicSummary c={c} compact slots={false} />
           {c.effects.some((e) => e.presetId === 'furia') && <p className="hint">⚠️ {T('En Furia no puedes lanzar conjuros ni concentrarte.', 'While raging you can’t cast spells or concentrate.')}</p>}
           {c.spellAbility && <button className="btn small" onClick={() => roll(c, { kind: 'attack' }, spellAttack(c)!, T('Ataque de conjuro', 'Spell attack'))}>🎲 {T('Ataque de conjuro', 'Spell attack')} {fmt(spellAttack(c)!)}</button>}
           <div className="slots-inline">

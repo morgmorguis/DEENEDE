@@ -17,6 +17,8 @@ export interface PcSummary {
   ac: number;
   speed: number;
   passive: number;
+  /** Puntuación de Destreza (desempata la iniciativa) */
+  dex?: number;
   conditions: string[];
   /** Conjuro en el que se está concentrando */
   concentration?: string | null;
@@ -102,6 +104,8 @@ export interface Combatant {
   initiative: number | null;
   /** Bonificador de iniciativa (monstruos) para que el DM la tire */
   initBonus?: number;
+  /** Puntuación de Destreza: con la misma iniciativa va antes quien tenga más (jugadores; de los monstruos se calcula de su iniciativa) */
+  dex?: number;
   hp: number | null;
   hpMax: number | null;
   temp: number;
@@ -232,13 +236,30 @@ export interface LogEvent {
   secret?: boolean;
   /** Vida que le queda al objetivo después (solo la ve el DM si es un monstruo) */
   after?: string;
-  /** En «cae»: jugador dueño del personaje que dio el golpe final (para su kill count) */
+  /** Jugador dueño del personaje que actúa (en «cae», el del golpe final, para su kill count) */
   ownerId?: string;
+  /** Nota que se añade después desde el registro (el que actuó o el DM) */
+  note?: string;
   action?: string;
   weapon?: string;
   spell?: string;
   crit?: boolean;
   reaction?: boolean;
+}
+
+/** Baja del kill count común: un enemigo al que un personaje del grupo (jugador o aliado) dio el golpe final */
+export interface KillRecord {
+  /** Id del evento «cae» del registro */
+  id: string;
+  at: number;
+  /** Quién dio el golpe final y qué es (jugador o aliado del DM) */
+  by: string;
+  byKind: 'pc' | 'npc';
+  /** Jugador dueño (si es un personaje jugador) */
+  ownerId?: string;
+  target: string;
+  /** Título del combate */
+  combat?: string;
 }
 
 /** Oro u objetos que el DM da a un jugador (queda en el registro del DM) */
@@ -390,6 +411,8 @@ export interface RoomView {
   /** Encuentros preparados del DM (vacío para los jugadores) */
   encounters: PreparedEncounter[];
   log: LogEvent[];
+  /** Kill count común: las bajas de todo el grupo (jugadores y aliados) */
+  kills: KillRecord[];
   /** Entregas de oro y objetos: el DM ve todas; cada jugador, las suyas */
   gifts: Gift[];
   settings: RoomSettings;
@@ -451,6 +474,8 @@ export type Command =
   }
   | { t: 'nextTurn' }
   | { t: 'undo' }
+  /** Añade (o cambia) la nota de una entrada del registro: quien hizo esa acción o el DM */
+  | { t: 'logNote'; id: string; text: string }
   | { t: 'ready'; value: boolean }
   /** El jugador acepta el aviso de «¡Comienza un encuentro!» y pasa a la antesala */
   | { t: 'accept' }

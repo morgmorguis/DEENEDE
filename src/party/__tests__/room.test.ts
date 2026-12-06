@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { apply, canEnter, createRoom, enterError, exportCampaign, hpState, importCampaign, join, normalizeRoom, viewFor, type Room } from '../room';
+import { apply, canEnter, createRoom, enterError, exportCampaign, hpState, importCampaign, initiativeOrder, join, normalizeRoom, viewFor, type Room } from '../room';
+import { killGroups } from '../kills';
 import { COMBAT_SCENES, type Command, type PcSummary } from '../protocol';
 
 const summary = (name: string, hp = 20): PcSummary => ({ name, species: 'Humano', className: 'Guerrero', level: 3, hp, hpMax: hp, temp: 0, ac: 16, speed: 30, passive: 12, conditions: [] });
@@ -50,7 +51,7 @@ describe('partida compartida', () => {
     }
   });
 
-  it('los jugadores no ven monstruos ocultos ni su vida ni su estado (solo si caen)', () => {
+  it('los jugadores no ven monstruos ocultos ni su vida, pero sí cómo están (herido, ensangrentado…)', () => {
     const s = setup();
     s.run(s.dm, { t: 'start' });
     s.run(s.dm, { t: 'add', combatants: [{ name: 'Goblin', kind: 'monster', hpMax: 10, ac: 15, notes: 'huye a 3 PG', initiative: 1 }, { name: 'Asesino', kind: 'monster', hpMax: 40, hidden: true, initiative: 1 }] });
@@ -69,7 +70,7 @@ describe('partida compartida', () => {
     const thalia = s.room.encounter.order.find((c) => c.name === 'Thalia')!;
     s.run(s.p1, { t: 'act', actorId: thalia.id, kind: 'hit', targetId: gob.id, amount: 6 });
     const pv2 = viewFor(s.room, s.p1)!;
-    expect(pv2.encounter.order.find((c) => c.id === gob.id)!.state).toBe('unknown');
+    expect(pv2.encounter.order.find((c) => c.id === gob.id)!.state).toBe('bloodied');
     expect(viewFor(s.room, s.dm)!.encounter.order.find((c) => c.id === gob.id)!.state).toBe('bloodied');
     expect(pv2.log[pv2.log.length - 1]!.after).toBeUndefined();
     const dv = viewFor(s.room, s.dm)!;
@@ -507,5 +508,107 @@ describe('notas del DM para un jugador o para el grupo', () => {
     expect(r.log.filter((e) => e.kind === 'narrative').map((e) => e.text)).toEqual(['La posada']);
     // Sin destinatarios válidos no se manda
     expect(apply(r, dm.member.id, { t: 'chronicleShare', title: 'x', text: 'y', to: ['nadie'] }).error).toBe('no-target');
+  });
+});
+
+describe('mejoras de la sesión 6', () => {
+  it('si empatan en iniciativa va antes quien tiene más Destreza, sea aliado o enemigo', () => {
+    const s = setup();
+    s.run(s.p1, { t: 'summary', summary: { ...summary('Thalia'), dex: 16 } });
+    s.run(s.p2, { t: 'summary', summary: { ...summary('Brakka', 30), dex: 12 } });
+    s.run(s.dm, { t: 'start' });
+    // El goblin no tiene Destreza apuntada: se calcula con su bonificador (+2 → 14)
+    s.run(s.dm, { t: 'add', combatants: [{ name: 'Goblin', kind: 'monster', hpMax: 7, initiative: 15, initBonus: 2 }, { name: 'Ogro', kind: 'monster', hpMax: 59, initiative: 15, dex: 8 }, { name: 'Boblin', kind: 'npc', hpMax: 10, initiative: 15, dex: 18 }] });
+    for (const c of s.room.encounter.order) if (c.kind === 'pc') s.run(s.dm, { t: 'setInitiative', id: c.id, value: 15 });
+    expect(s.room.encounter.order.map((c) => c.name)).toEqual(['Boblin', 'Thalia', 'Goblin', 'Brakka', 'Ogro']);
+    // Más iniciativa sigue mandando sobre la Destreza; sin tirada, al final
+    expect(initiativeOrder([{ initiative: 10, dex: 20 }, { initiative: 11, dex: 3 }, { initiative: null, dex: 30 }]).map((c) => c.initiative)).toEqual([11, 10, null]);
+  });
+
+  it('cada uno puede añadir una nota a su acción en el registro (y el DM a cualquiera)', () => {
+    const s = setup();
+    s.run(s.dm, { t: 'start' });
+    s.run(s.dm, { t: 'add', combatants: [{ name: 'Orco', kind: 'monster', hpMax: 15, initiative: 1 }] });
+    const ids = Object.fromEntries(s.room.encounter.order.map((c) => [c.name, c.id]));
+    s.run(s.dm, { t: 'setInitiative', id: ids.Thalia, value: 20 });
+    s.run(s.dm, { t: 'setInitiative', id: ids.Brakka, value: 10 });
+    s.run(s.dm, { t: 'begin' });
+    s.run(s.p1, { t: 'act', actorId: ids.Thalia, kind: 'hit', targetId: ids.Orco, amount: 3 });
+    const hit = s.room.log.find((e) => e.kind === 'hit')!;
+    expect(hit.ownerId).toBe(s.p1);
+    expect(apply(s.room, s.p2, { t: 'logNote', id: hit.id, text: 'no es mío' }).error).toBe('not-allowed');
+    s.run(s.p1, { t: 'logNote', id: hit.id, text: '  El orco se tambalea  ' });
+    expect(viewFor(s.room, s.p2)!.log.find((e) => e.id === hit.id)!.note).toBe('El orco se tambalea');
+    s.run(s.dm, { t: 'logNote', id: hit.id, text: 'x'.repeat(400) });
+    expect(s.room.log.find((e) => e.id === hit.id)!.note).toHaveLength(300);
+    s.run(s.p1, { t: 'logNote', id: hit.id, text: '' });
+    expect(s.room.log.find((e) => e.id === hit.id)!.note).toBeUndefined();
+    expect(apply(s.room, s.p1, { t: 'logNote', id: 'no-existe', text: 'hola' }).error).toBe('not-found');
+  });
+
+  it('kill count común: bajas de jugadores y de aliados del DM, nunca de monstruos; se quitan al deshacer', () => {
+    const s = setup();
+    s.run(s.dm, { t: 'start' });
+    s.run(s.dm, { t: 'add', combatants: [
+      { name: 'Goblin 1', kind: 'monster', hpMax: 5, initiative: 3 },
+      { name: 'Goblin 2', kind: 'monster', hpMax: 5, initiative: 3 },
+      { name: 'Boblin', kind: 'npc', hpMax: 10, initiative: 2 },
+      { name: 'Sombra', kind: 'monster', hpMax: 4, initiative: 1, hidden: true },
+    ] });
+    const ids = Object.fromEntries(s.room.encounter.order.map((c) => [c.name, c.id]));
+    s.run(s.dm, { t: 'setInitiative', id: ids.Thalia, value: 20 });
+    s.run(s.dm, { t: 'setInitiative', id: ids.Brakka, value: 10 });
+    s.run(s.dm, { t: 'begin' });
+    // Thalia tumba al Goblin 1
+    s.run(s.p1, { t: 'act', actorId: ids.Thalia, kind: 'hit', targetId: ids['Goblin 1'], amount: 9 });
+    expect(s.room.kills).toHaveLength(1);
+    expect(s.room.kills![0]).toMatchObject({ by: 'Thalia', byKind: 'pc', ownerId: s.p1, target: 'Goblin 1' });
+    // Boblin (aliado del DM) tumba a la Sombra, que sigue oculta para los jugadores
+    s.run(s.dm, { t: 'act', actorId: ids.Boblin, kind: 'hit', targetId: ids.Sombra, amount: 4 });
+    // Un monstruo tumba a Brakka: no cuenta
+    s.run(s.dm, { t: 'act', actorId: ids['Goblin 2'], kind: 'hit', targetId: ids.Brakka, amount: 30 });
+    expect(s.room.kills!.map((k) => k.by)).toEqual(['Thalia', 'Boblin']);
+    expect(viewFor(s.room, s.dm)!.kills).toHaveLength(2);
+    const pk = viewFor(s.room, s.p2)!.kills;
+    expect(pk.map((k) => k.target)).toEqual(['Goblin 1']);
+    expect(JSON.stringify(pk)).not.toContain('Sombra');
+    // Tablón: un apartado por personaje, con su total
+    const g = killGroups(viewFor(s.room, s.dm)!.kills, s.room.members);
+    expect(g.map((x) => [x.name, x.kind, x.total])).toEqual([['Thalia', 'pc', 1], ['Boblin', 'npc', 1]]);
+  });
+
+  it('deshacer el golpe final quita la baja del kill count', () => {
+    const s = setup();
+    s.run(s.dm, { t: 'start' });
+    s.run(s.dm, { t: 'add', combatants: [{ name: 'Rata', kind: 'monster', hpMax: 2, initiative: 1 }] });
+    const ids = Object.fromEntries(s.room.encounter.order.map((c) => [c.name, c.id]));
+    s.run(s.dm, { t: 'setInitiative', id: ids.Thalia, value: 20 });
+    s.run(s.dm, { t: 'setInitiative', id: ids.Brakka, value: 10 });
+    s.run(s.dm, { t: 'begin' });
+    s.run(s.p1, { t: 'act', actorId: ids.Thalia, kind: 'hit', targetId: ids.Rata, amount: 5 });
+    expect(s.room.kills).toHaveLength(1);
+    s.run(s.p1, { t: 'undo' });
+    expect(s.room.kills).toHaveLength(0);
+  });
+
+  it('las partidas antiguas recuperan el kill count de los jugadores desde el registro', () => {
+    const s = setup();
+    const old = JSON.parse(JSON.stringify(s.room)) as Room;
+    delete old.kills;
+    old.log.push({ id: 'k1', at: 1, round: 1, kind: 'down', actorId: 'a', actor: 'Thalia', ownerId: s.p1, targetId: 't', target: 'Goblin 3' });
+    old.log.push({ id: 'k2', at: 2, round: 1, kind: 'down', targetId: 't2', target: 'Brakka' });
+    const r = normalizeRoom(old);
+    expect(r.kills).toEqual([{ id: 'k1', at: 1, by: 'Thalia', byKind: 'pc', ownerId: s.p1, target: 'Goblin 3' }]);
+    const g = killGroups(r.kills!, r.members);
+    expect(g[0]).toMatchObject({ name: 'Thalia', total: 1, targets: [['Goblin', 1]] });
+  });
+
+  it('cada ataque del personaje preparado sale en su línea en las notas del combate', () => {
+    const s = setup();
+    s.run(s.dm, { t: 'rosterSave', entry: { id: '', name: 'Lobo terrible', kind: 'monster', level: 'VD 1', hpMax: 22, ac: 14, initBonus: 2, notes: 'Caza en manada', attacks: 'Mordisco +5, 2d6+3\nGarra +5, 1d8+3', equipment: '' } });
+    s.run(s.dm, { t: 'start' });
+    s.run(s.dm, { t: 'rosterToCombat', id: s.room.roster[0].id, count: 1, hidden: false });
+    const lobo = s.room.encounter.order.find((c) => c.name.startsWith('Lobo terrible'))!;
+    expect(lobo.notes).toBe('Caza en manada\n⚔️ Mordisco +5, 2d6+3\n⚔️ Garra +5, 1d8+3');
   });
 });

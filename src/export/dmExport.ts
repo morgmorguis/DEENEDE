@@ -2,6 +2,7 @@
 import type { Character } from '../types';
 import type { CarriedLoot, Gift, LogEvent, LootDrop, PreparedEncounter, RosterEntry } from '../party/protocol';
 import { encountersRows, mergeLoot } from '../party/encounterImport';
+import { splitAttacks } from '../party/rosterAttacks';
 import { coinsInGold, coinsText, itemLine } from '../rules/items';
 import { abilityName, skillName } from '../rules/srd';
 import { sheetFields } from './sheetPdf';
@@ -31,7 +32,7 @@ const when = (ms: number) => new Date(ms).toLocaleString(getLang() === 'es' ? 'e
 export function rosterRows(list: RosterEntry[]): Cell[][] {
   return [
     [T('Nombre', 'Name'), T('Tipo', 'Type'), T('Nivel / VD', 'Level / CR'), T('PG', 'HP'), T('CA', 'AC'), T('Iniciativa', 'Initiative'), T('Monstruo base', 'Base monster'), T('Ataques', 'Attacks'), T('Equipo', 'Equipment'), T('Notas', 'Notes')],
-    ...list.map((r) => [r.name, r.kind === 'npc' ? T('PNJ / aliado', 'NPC / ally') : T('Enemigo', 'Enemy'), r.level, r.hpMax, r.ac, r.initBonus, r.monster, r.attacks, r.equipment, r.notes]),
+    ...list.map((r) => [r.name, r.kind === 'npc' ? T('PNJ / aliado', 'NPC / ally') : T('Enemigo', 'Enemy'), r.level, r.hpMax, r.ac, r.initBonus, r.monster, splitAttacks(r.attacks).join('; '), r.equipment, r.notes]),
   ];
 }
 

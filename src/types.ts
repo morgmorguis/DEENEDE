@@ -141,6 +141,8 @@ export interface InitEntry {
   damage?: number;
   /** PG temporales */
   temp?: number;
+  /** Puntuación de Destreza para desempatar la iniciativa (si no se sabe, cuenta 10) */
+  dex?: number;
 }
 
 export interface CombatState {

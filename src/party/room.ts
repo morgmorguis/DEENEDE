@@ -3,10 +3,11 @@
 // monstruos ocultos, vida exacta de monstruos ni notas del DM).
 import type { ItemMods } from '../rules/itemTypes';
 import type {
-  CarriedLoot, Combatant, CombatantView, Command, Encounter, EncounterEntry, Chronicle, DmRoll, GameMode, Gift, HpState, LootDrop, Npc, PreparedEncounter, Quest, RollRequest, RoomSettings, SharedImage, Shop, LogEvent, Member, Phase, Role, RosterEntry, RoomView, SheetOp,
+  CarriedLoot, Combatant, CombatantView, Command, Encounter, EncounterEntry, Chronicle, DmRoll, GameMode, Gift, HpState, KillRecord, LootDrop, Npc, PreparedEncounter, Quest, RollRequest, RoomSettings, SharedImage, Shop, LogEvent, Member, Phase, Role, RosterEntry, RoomView, SheetOp,
 } from './protocol';
 import { COMBAT_SCENES, isImageCategory, pickCombatScene } from './protocol';
 import { applyTable, isKnownNpcPortrait, markSession, normalizeTable, tableView } from './table';
+import { attacksNote } from './rosterAttacks';
 
 export interface StoredMember extends Member { token: string }
 
@@ -50,6 +51,8 @@ export interface Room {
   shop?: Shop;
   /** Cuándo empezó cada sesión (al crear la partida o empezar una sesión nueva) */
   sessions?: number[];
+  /** Kill count común del grupo (sigue aunque se borre el registro) */
+  kills?: KillRecord[];
 }
 
 export interface Effect { to: string; ops: SheetOp[] }
@@ -58,6 +61,7 @@ export interface Result { room: Room; effects: Effect[]; error?: string }
 const MAX_LOG = 3000;
 const MAX_SNAPSHOTS = 40;
 const MAX_GIFTS = 2000;
+const MAX_KILLS = 2000;
 const COIN_KEYS = ['cp', 'sp', 'ep', 'gp', 'pp'] as const;
 const RARITIES = ['mundane', 'common', 'uncommon', 'rare', 'veryRare', 'legendary', 'artifact'];
 const TYPES = ['weapon', 'armor', 'potion', 'scroll', 'wondrous', 'ring', 'wand', 'gear', 'treasure', 'other'];
@@ -141,7 +145,7 @@ export function canEnter(room: Pick<Room, 'code' | 'dmKey' | 'members' | 'open'>
 }
 
 export function createRoom(): Room {
-  return { code: code6(), open: false, dmKey: rid(12), members: [], encounter: { active: false, round: 1, turn: 0, begun: false, order: [] }, log: [], snapshots: [], acted: false, roster: [], gifts: [], settings: { showPartyHp: false }, images: [], chronicles: [], encounters: [], loot: [] };
+  return { code: code6(), open: false, dmKey: rid(12), members: [], encounter: { active: false, round: 1, turn: 0, begun: false, order: [] }, log: [], snapshots: [], acted: false, roster: [], gifts: [], settings: { showPartyHp: false }, images: [], chronicles: [], encounters: [], loot: [], kills: [] };
 }
 
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
@@ -161,6 +165,9 @@ export function normalizeRoom(room: Room): Room {
   r.open ??= true;
   r.settings = { ...{ showPartyHp: false }, ...(r.settings ?? {}) };
   r.encounter.phase ??= 'running';
+  // Kill count común (0.33): las partidas anteriores empiezan con las bajas de los jugadores que quedan en el registro
+  r.kills ??= r.log.filter((ev) => ev.kind === 'down' && ev.ownerId && ev.actor && !ev.undone)
+    .map((ev) => ({ id: ev.id, at: ev.at, by: ev.actor!, byKind: 'pc' as const, ownerId: ev.ownerId, target: ev.target ?? '?' }));
   r.encounter.ready ??= [];
   r.encounter.accepted ??= [];
   return r;
@@ -260,9 +267,17 @@ function applyHp(c: Combatant, kind: 'hit' | 'heal' | 'hurt', amount: number) {
   if (c.hp != null) c.hp = Math.max(0, c.hp - rest);
 }
 
+/** Destreza para desempatar la iniciativa: la de la ficha o, si no se sabe (monstruos), la que corresponde a su bonificador */
+export const dexScore = (c: Pick<Combatant, 'dex' | 'initBonus'>): number => c.dex ?? 10 + 2 * (c.initBonus ?? 0);
+
+/** Orden de turnos: más iniciativa primero; si empatan, más Destreza (da igual si es aliado o enemigo) */
+export function initiativeOrder<C extends Pick<Combatant, 'initiative' | 'dex' | 'initBonus'>>(order: C[]): C[] {
+  return [...order].sort((a, b) => ((b.initiative ?? -Infinity) - (a.initiative ?? -Infinity)) || (a.initiative == null ? 0 : dexScore(b) - dexScore(a)));
+}
+
 function sortOrder(e: Encounter) {
   const cur = current(e)?.id;
-  e.order = [...e.order].sort((a, b) => (b.initiative ?? -Infinity) - (a.initiative ?? -Infinity));
+  e.order = initiativeOrder(e.order);
   if (!e.begun) e.turn = 0;
   else e.turn = Math.max(0, e.order.findIndex((x) => x.id === cur));
 }
@@ -286,6 +301,7 @@ function newCombatant(p: Partial<Combatant>): Combatant {
     cr: p.cr,
     conditions: p.conditions ?? [],
     counters: p.counters ?? [],
+    ...(typeof p.dex === 'number' ? { dex: Math.max(1, Math.min(30, Math.round(p.dex))) } : {}),
     ...(p.color ? { color: p.color } : {}),
     ...(cleanLoot(p.loot) ? { loot: cleanLoot(p.loot)! } : {}),
   };
@@ -335,6 +351,7 @@ function pcFrom(m: StoredMember, prev?: Combatant): Combatant {
     hpMax: s.hpMax,
     temp: s.temp,
     ac: s.ac,
+    ...(typeof s.dex === 'number' ? { dex: Math.max(1, Math.min(30, Math.round(s.dex))) } : {}),
     hidden: false,
     showHp: true,
   };
@@ -422,6 +439,7 @@ export function apply(room: Room, memberId: string, cmd: Command): Result {
         ...(cmd.spell ? { spell: String(cmd.spell).slice(0, 80) } : {}),
         ...(cmd.crit ? { crit: true } : {}),
         ...(cmd.reaction ? { reaction: true } : {}),
+        ...(actor.kind === 'pc' && actor.ownerId ? { ownerId: actor.ownerId } : {}),
       };
       if (cmd.kind === 'other' || cmd.kind === 'miss') {
         pushLog(r, { kind: cmd.kind, actorId: actor.id, actor: actor.name, text: (cmd.text ?? '').slice(0, 500), roll: cmd.roll ?? null, targetId: target?.id, target: target?.name, ...extra });
@@ -433,8 +451,18 @@ export function apply(room: Room, memberId: string, cmd: Command): Result {
           effects.push({ to: target.ownerId, ops: [cmd.kind === 'heal' ? { op: 'heal', amount, from: actor.name } : { op: 'damage', amount, from: actor.name }] });
         }
         pushLog(r, { kind: cmd.kind, actorId: actor.id, actor: actor.name, targetId: target.id, target: target.name, amount, roll: cmd.roll ?? null, after: describeHp(target), ...(cmd.text ? { text: String(cmd.text).slice(0, 300) } : {}), ...extra });
-        // Quién dio el golpe final (solo cuenta como baja si no es un personaje jugador)
-        if (wasUp && target.hp === 0) pushLog(r, { kind: 'down', targetId: target.id, target: target.name, ...(cmd.kind === 'hit' ? { actorId: actor.id, actor: actor.name, ownerId: actor.kind === 'pc' ? actor.ownerId : undefined } : {}) });
+        // Quién dio el golpe final
+        if (wasUp && target.hp === 0) {
+          pushLog(r, { kind: 'down', targetId: target.id, target: target.name, ...(cmd.kind === 'hit' ? { actorId: actor.id, actor: actor.name, ownerId: actor.kind === 'pc' ? actor.ownerId : undefined } : {}) });
+          // Kill count común: enemigos abatidos por un jugador o por un aliado del DM
+          if (cmd.kind === 'hit' && target.kind === 'monster' && actor.kind !== 'monster') {
+            const ev = r.log[r.log.length - 1];
+            const kill: KillRecord = { id: ev.id, at: ev.at, by: actor.name, byKind: actor.kind === 'pc' ? 'pc' : 'npc', target: target.name };
+            if (actor.kind === 'pc' && actor.ownerId) kill.ownerId = actor.ownerId;
+            if (e.title) kill.combat = e.title;
+            r.kills = [...(r.kills ?? []), kill].slice(-MAX_KILLS);
+          }
+        }
       }
       r.acted = true;
       return { room: r, effects };
@@ -503,6 +531,9 @@ export function apply(room: Room, memberId: string, cmd: Command): Result {
       const before = e.order;
       const restored = clone(target.encounter);
       for (let i = target.logLen; i < r.log.length; i++) if (r.log[i].kind !== 'undo') r.log[i].undone = true;
+      // Las bajas de lo deshecho salen del kill count
+      const gone = new Set(r.log.slice(target.logLen).map((ev) => ev.id));
+      r.kills = (r.kills ?? []).filter((k) => !gone.has(k.id));
       r.encounter = restored;
       r.acted = false;
       // Las fichas de los jugadores vuelven a la vida que tenían
@@ -514,6 +545,17 @@ export function apply(room: Room, memberId: string, cmd: Command): Result {
       pushLog(r, { kind: 'undo', actorId: me.id, actor: me.name });
       return { room: r, effects };
     }
+  }
+
+  if (cmd.t === 'logNote') {
+    // Nota en una entrada del registro: la escribe quien hizo la acción (su personaje) o el DM
+    const ev = r.log.find((x) => x.id === cmd.id);
+    if (!ev) return { room, effects: [], error: 'not-found' };
+    const mine = ev.ownerId === me.id || (!!ev.actorId && e.order.some((c) => c.id === ev.actorId && c.kind === 'pc' && c.ownerId === me.id));
+    if (!dm && !(mine && me.role === 'player')) return deny();
+    const text = String(cmd.text ?? '').trim().slice(0, 300);
+    if (text) ev.note = text; else delete ev.note;
+    return { room: r, effects };
   }
 
   if (cmd.t === 'sheetUpload') {
@@ -733,7 +775,7 @@ export function apply(room: Room, memberId: string, cmd: Command): Result {
         const c = newCombatant({
           name: names[i - 1], kind: entry.kind, hpMax: entry.hpMax, hp: entry.hpMax, ac: entry.ac,
           initBonus: entry.initBonus, initiative: d20() + entry.initBonus, hidden: cmd.hidden, showHp: entry.kind === 'npc', monster: entry.monster, color: entry.color,
-          notes: [entry.notes, entry.attacks && `⚔️ ${entry.attacks}`, entry.equipment && `🎒 ${entry.equipment}`].filter(Boolean).join('\n'),
+          notes: [entry.notes, attacksNote(entry.attacks), entry.equipment && `🎒 ${entry.equipment}`].filter(Boolean).join('\n'),
           cr: entry.level.match(/(?:VD|CR)\s*([\d/]+)/i)?.[1],
         });
         e.order.push(c);
@@ -869,6 +911,7 @@ export function viewFor(raw: Room, memberId: string): RoomView | null {
   const prep = e.active && phaseOf(e) === 'prep';
   const cur = prep ? undefined : current(e);
   const hiddenIds = secretIds(room.log, e.order);
+  const hiddenDowns = new Set(room.log.filter((ev) => ev.kind === 'down' && ev.targetId && hiddenIds.has(ev.targetId)).map((ev) => ev.id));
   const order: CombatantView[] = e.order
     .filter((c) => dm || (!c.hidden && !prep))
     .map((c) => {
@@ -878,9 +921,8 @@ export function viewFor(raw: Room, memberId: string): RoomView | null {
       void _notes; void _loot;
       // Personajes de otros jugadores: su vida solo si el DM lo permite (si no, su estado: herido, ensangrentado…)
       const secret = (c.kind !== 'pc' && !c.showHp) || (c.kind === 'pc' && c.ownerId !== me.id && !room.settings.showPartyHp);
-      // De los enemigos solo se sabe qué son (y si han caído), salvo que el DM muestre su vida
-      const enemyState: HpState = c.kind === 'monster' && !c.showHp ? (state === 'down' ? 'down' : 'unknown') : state;
-      return { ...rest, hp: secret ? null : c.hp, hpMax: secret ? null : c.hpMax, temp: secret ? 0 : c.temp, ac: c.kind === 'pc' ? c.ac : null, initBonus: undefined, monster: undefined, cr: undefined, counters: undefined, state: enemyState };
+      // De los enemigos no se ve la vida (salvo que el DM la muestre), pero sí cómo están: ileso, herido, ensangrentado, derrotado
+      return { ...rest, hp: secret ? null : c.hp, hpMax: secret ? null : c.hpMax, temp: secret ? 0 : c.temp, ac: c.kind === 'pc' ? c.ac : null, initBonus: undefined, monster: undefined, cr: undefined, counters: undefined, state };
     });
   const log = room.log
     .filter((ev) => dm || ((!ev.actorId || !hiddenIds.has(ev.actorId)) && (!ev.targetId || !hiddenIds.has(ev.targetId))))
@@ -929,6 +971,8 @@ export function viewFor(raw: Room, memberId: string): RoomView | null {
     },
     loot: dm ? room.loot : [],
     log,
+    // Kill count común (sin las bajas de enemigos que los jugadores aún no han visto)
+    kills: dm || !hiddenIds.size ? room.kills ?? [] : (room.kills ?? []).filter((k) => !hiddenDowns.has(k.id)),
     gifts: dm ? room.gifts : me.role === 'player' ? room.gifts.filter((g) => g.toId === me.id || g.fromId === me.id) : [],
     syncRequest: room.syncRequest ?? null,
     canUndo: !!target && (dm || owner === me.id),
@@ -953,11 +997,12 @@ export interface CampaignData {
   quests?: Quest[];
   npcs?: Npc[];
   shop?: Shop;
+  kills?: KillRecord[];
 }
 
 export function exportCampaign(room: Room): CampaignData {
   const r = normalizeRoom(clone(room));
-  return { roster: r.roster, encounters: r.encounters, gifts: r.gifts, log: r.log, chronicles: r.chronicles, settings: r.settings, images: r.images, quests: r.quests, npcs: r.npcs, ...(r.shop ? { shop: r.shop } : {}) };
+  return { roster: r.roster, encounters: r.encounters, gifts: r.gifts, log: r.log, chronicles: r.chronicles, settings: r.settings, images: r.images, quests: r.quests, npcs: r.npcs, kills: r.kills ?? [], ...(r.shop ? { shop: r.shop } : {}) };
 }
 
 const arr = <X,>(x: unknown): X[] => (Array.isArray(x) ? (x as X[]) : []);
@@ -989,6 +1034,7 @@ export function importCampaign(room: Room, data: Partial<CampaignData>): Room {
   if (data.settings && typeof data.settings === 'object') r.settings = { ...r.settings, ...data.settings };
   r.quests = mergeById(r.quests ?? [], ok<Quest>(data.quests));
   r.npcs = mergeById(r.npcs ?? [], ok<Npc>(data.npcs));
+  r.kills = mergeById(r.kills ?? [], ok<KillRecord>(data.kills)).sort((a, b) => a.at - b.at).slice(-MAX_KILLS);
   if (data.shop && typeof data.shop === 'object' && Array.isArray(data.shop.items)) r.shop = { open: false, name: String(data.shop.name ?? '').slice(0, 80), items: data.shop.items };
   return r;
 }

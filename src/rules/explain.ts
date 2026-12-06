@@ -108,15 +108,17 @@ export function explain(c: Character, t: InfoTarget): Explanation | null {
       if (!sp) return null;
       const info = findSpell(sp.name);
       const lines: string[] = [];
+      // Con el conjuro en la base, manda el texto de las reglas de 2024; las notas del jugador van aparte
+      const level = info ? info.level : sp.level;
       const meta = [
-        sp.level ? T(`Nivel ${sp.level}`, `Level ${sp.level}`) : T('Truco', 'Cantrip'),
-        sp.castingTime || (info ? L(info.time) : ''),
-        sp.range || (info ? L(info.range) : ''),
+        level ? T(`Nivel ${level}`, `Level ${level}`) : T('Truco', 'Cantrip'),
+        info ? L(info.time) : sp.castingTime,
+        info ? L(info.range) : sp.range,
         info?.components ?? '',
         info ? L(info.duration) : '',
       ].filter(Boolean).join(' · ');
-      if (info) lines.push(L(info.text));
-      if (sp.notes) lines.push(sp.notes);
+      if (info) lines.push(`📘 ${T('Reglas 2024', '2024 rules')}: ${L(info.text)}`);
+      if (sp.notes) lines.push(info ? `📝 ${T('Tus notas', 'Your notes')}: ${sp.notes}` : sp.notes);
       if (!info && !sp.notes) lines.push(T('No tengo este conjuro en la base de datos; añade una nota con lo que hace al editarlo.', 'This spell isn’t in the database; add a note describing it when you edit it.'));
       const dc = spellSaveDc(c);
       const atk = spellAttack(c);

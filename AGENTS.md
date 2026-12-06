@@ -77,13 +77,26 @@ No uses `npx cap open android`: abre Android Studio y se queda esperando.
 
 ## Estado y notas que no se ven en el código
 
-- Versión **0.32.0** (24 nov 2026). Lo que hace cada versión está en `CHANGELOG.md` (lee solo la entrada que necesites).
+- Versión **0.33.0** (6 dic 2026). Lo que hace cada versión está en `CHANGELOG.md` (lee solo la entrada que necesites).
 - Turnos: el servidor solo acepta `act` en tu turno o como reacción (una por ronda); `nextTurn`, solo el DM o el dueño del turno.
 - Fases del combate compartido (`Encounter.phase`): `prep` (el DM prepara a solas; `viewFor` se lo oculta a los demás y no se anotan
   las entradas en el registro), `setup` (lanzado con `launch`: aviso que el jugador acepta con `accept` y antesala con «Listo»; empieza
   cuando están listos todos los jugadores conectados, el DM no cuenta) y `running`. `start` (apps antiguas) = preparar + lanzar.
   Lo que llevan los enemigos (`Combatant.loot`, solo el DM) pasa a `room.loot` al terminar; el DM lo reparte con `give` y lo quita con `lootDone`.
-  Los jugadores solo ven de un monstruo su nombre y si ha caído (`state` 'unknown' o 'down'), salvo `showHp`.
+  Los jugadores ven de un monstruo su nombre y su estado (`state` ileso/herido/ensangrentado/caído, 0.33) pero no su vida, salvo `showHp`.
+- Sesión 6 (0.33): empates de iniciativa por Destreza (`initiativeOrder`/`dexScore` en room.ts: `dex` del PC viene en `PcSummary`,
+  monstruos sin `dex` = 10 + 2·`initBonus`; en solitario `sortOrder(order, turn, selfDex)` e `InitEntry.dex`). Notas en el registro:
+  comando `logNote` (dueño del PC de la acción —`LogEvent.ownerId`— o el DM, ≤300 letras, vacío = quitar). Kill count común en
+  `Room.kills` (`KillRecord`, máx. 2000; lo apunta `act` cuando un PC o aliado deja a 0 a un monstruo; `undo` lo quita; a los jugadores
+  no les llegan las de monstruos ocultos; partidas antiguas lo rellenan desde el registro en `normalizeRoom`); `killGroups` en `src/party/kills.ts`.
+  Ficha del inicio del combate: el jugador la sube (`reconcileCombatSheet`, una vez por `begin`) y el DM la lee con
+  `GET /api/sheet?dm=CLAVE&id=MIEMBRO` (también por la nube: el relay usa `dm` como token en esa ruta). Conjuros: `refreshSpell` al cargar
+  la ficha, alias de nombres 2024 en `findSpell`, `spellDice`/`spellRolls` para dados y si piden ataque o salvación.
+  Imágenes: biblioteca del DM en Campaña (`DmImageLibrary`, filtros en `src/party/imageLibrary.ts`); «Enseñar otra vez» = `imageShare`
+  con los mismos destinatarios (nuevo `sharedAt`). El aviso del jugador (`ImageNotifier`) apunta lo visto como `id@sharedAt` en
+  `di-en-di-imagenes-vistas` (antes, por código de partida) y usa `imagesToNotify`: lo que ya estaba en el diario sin cuenta previa no avisa.
+  Ataques de los personajes preparados: una caja por ataque en `DmRoster`; se siguen guardando en `RosterEntry.attacks` (texto, uno por
+  línea) con `splitAttacks`/`joinAttacks`/`attacksNote` de `src/party/rosterAttacks.ts` (las fichas antiguas separadas por «;» se leen igual).
 - Crear la partida: `Room.open` (una partida nueva empieza cerrada; las guardadas antes se normalizan a abiertas). `openGame` = código nuevo
   y abierta (conserva un combate en `prep`; opcionalmente saca jugadores y borra el registro), `closeGame` = nadie entra y salen TODOS los
   jugadores (0.31.1; `removePlayers` se ignora). En el servidor (`closeGame()` en index.ts) es en dos pasos: primero `open:false` +

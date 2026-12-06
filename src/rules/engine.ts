@@ -6,6 +6,7 @@ import {
   CONDITIONS, EFFECT_PRESETS, SHORT_REST_ONE_USE, SKILLS, abilityName, abilityShort, damageTypeName, effectMatches,
   effectName, effectNotes, resourceName,
 } from './srd';
+import { abilityScores } from './gear';
 import { L, T } from '../i18n';
 
 export type Command =
@@ -530,12 +531,14 @@ export function runQuickRoll(c: Character, expr: string): ApplyResult {
 
 export const SELF_ID = 'self';
 
-/** Ordena de mayor a menor iniciativa; los que no tienen tirada van al final. Conserva el turno actual. */
-export function sortOrder(order: InitEntry[], turn: number): { order: InitEntry[]; turn: number } {
+/** Ordena de mayor a menor iniciativa; los que no tienen tirada van al final. En un empate va antes
+ *  quien tiene más Destreza (selfDex es la tuya; la de los demás, si no se sabe, cuenta 10). Conserva el turno actual. */
+export function sortOrder(order: InitEntry[], turn: number, selfDex = 10): { order: InitEntry[]; turn: number } {
   const current = order[turn]?.id;
+  const dex = (e: InitEntry) => (e.kind === 'self' ? selfDex : e.dex ?? 10);
   const sorted = order
     .map((e, i) => ({ e, i }))
-    .sort((a, b) => (b.e.initiative ?? -Infinity) - (a.e.initiative ?? -Infinity) || a.i - b.i)
+    .sort((a, b) => (b.e.initiative ?? -Infinity) - (a.e.initiative ?? -Infinity) || (a.e.initiative == null ? 0 : dex(b.e) - dex(a.e)) || a.i - b.i)
     .map((x) => x.e);
   return { order: sorted, turn: Math.max(0, sorted.findIndex((e) => e.id === current)) };
 }
@@ -546,5 +549,5 @@ function setSelfInitiative(c: Character, value: number) {
   if (!c.combat.order.some((e) => e.kind === 'self')) c.combat.order.unshift({ id: SELF_ID, name: '', kind: 'self', initiative: null });
   c.combat.order = c.combat.order.map((e) => (e.kind === 'self' ? { ...e, initiative: value } : e));
   // Al empezar (turno 0 de la ronda 1) reordenamos automáticamente; después se respeta el orden manual
-  if (!c.combat.begun) Object.assign(c.combat, sortOrder(c.combat.order, 0), { turn: 0 });
+  if (!c.combat.begun) Object.assign(c.combat, sortOrder(c.combat.order, 0, abilityScores(c).scores.dex), { turn: 0 });
 }

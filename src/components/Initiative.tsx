@@ -140,6 +140,8 @@ function EntryModal({ entry, onClose }: { entry: InitEntry; onClose: () => void 
   const [hpMax, setHpMax] = useState<string>(entry.hpMax != null ? String(entry.hpMax) : '');
   const [hpCur, setHpCur] = useState<string>(entry.hpMax != null ? String(Math.max(0, entry.hpMax - (entry.damage ?? 0))) : '');
   const [temp, setTemp] = useState<string>(entry.temp ? String(entry.temp) : '');
+  const [dex, setDex] = useState<string>(entry.dex != null ? String(entry.dex) : '');
+  const dexValue = dex.trim() === '' ? undefined : Math.max(1, Math.min(30, Math.round(Number(dex)) || 10));
   const hpFields = () => {
     const max = hpMax.trim() === '' ? null : Math.max(1, Math.round(Number(hpMax)) || 1);
     const cur = hpCur.trim() === '' ? max : Math.max(0, Math.round(Number(hpCur)) || 0);
@@ -154,9 +156,9 @@ function EntryModal({ entry, onClose }: { entry: InitEntry; onClose: () => void 
     const base = name.trim() || (kind === 'enemy' ? T('Enemigo', 'Enemy') : T('Compañero', 'Ally'));
     if (!exists && count > 1) {
       // Varios enemigos iguales: «Goblin 1», «Goblin 2»…
-      for (let i = 1; i <= count; i++) upsert({ id: uid(), name: `${base} ${i}`, kind, initiative: init, ...hpFields() });
+      for (let i = 1; i <= count; i++) upsert({ id: uid(), name: `${base} ${i}`, kind, initiative: init, dex: dexValue, ...hpFields() });
     } else {
-      upsert({ ...entry, name: base, kind, initiative: init, ...hpFields() });
+      upsert({ ...entry, name: base, kind, initiative: init, dex: dexValue, ...hpFields() });
     }
     onClose();
   };
@@ -168,9 +170,12 @@ function EntryModal({ entry, onClose }: { entry: InitEntry; onClose: () => void 
         <button className={kind === 'enemy' ? 'on' : ''} onClick={() => setKind('enemy')}>👹 {T('Enemigo', 'Enemy')}</button>
       </div>
       <label className="field">{T('Nombre', 'Name')}<input value={name} autoFocus placeholder={kind === 'enemy' ? T('Goblin', 'Goblin') : T('Thalia', 'Thalia')} onChange={(e) => setName(e.target.value)} /></label>
-      <div className="grid2">
+      <div className={!exists && kind === 'enemy' ? 'grid3' : 'grid2'}>
         <label className="field">{T('Iniciativa (su tirada)', 'Initiative (their roll)')}
           <input type="number" inputMode="numeric" value={init ?? ''} onChange={(e) => setInit(e.target.value === '' ? null : Number(e.target.value))} />
+        </label>
+        <label className="field">{T('Destreza (desempates)', 'Dexterity (ties)')}
+          <input type="number" inputMode="numeric" value={dex} placeholder="10" onChange={(e) => setDex(e.target.value)} />
         </label>
         {!exists && kind === 'enemy' && (
           <label className="field">{T('Cantidad', 'How many')}<NumberInput value={count} min={1} max={20} onChange={(n) => setCount(Math.max(1, Math.min(20, n)))} /></label>
@@ -194,6 +199,7 @@ function EntryModal({ entry, onClose }: { entry: InitEntry; onClose: () => void 
         {exists && entry.hpMax == null && (entry.damage ?? 0) > 0 && T(` Lleva ${entry.damage} de daño recibido.`, ` It has taken ${entry.damage} damage so far.`)}
       </p>
       {!exists && <p className="hint">{T('Se coloca al final; luego arrástralo o pulsa «Ordenar por iniciativa».', 'It goes at the end; then drag it or tap “Sort by initiative”.')}</p>}
+      <p className="hint">{T('Si dos sacan la misma iniciativa, va antes quien tenga más Destreza (puntuación, no modificador). Si no la sabes, déjala vacía y contará 10.', 'If two roll the same initiative, whoever has the higher Dexterity (score, not modifier) goes first. If you don’t know it, leave it empty and it counts as 10.')}</p>
       <div className="row">
         {exists && <button className="btn danger" onClick={() => { remove(entry.id); onClose(); }}>{T('Quitar', 'Remove')}</button>}
         <button className="btn primary grow" onClick={save}>{T('Guardar', 'Save')}</button>

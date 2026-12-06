@@ -1,5 +1,6 @@
 // Campaña: tablón de misiones y personajes no jugadores (el DM decide qué ven los jugadores) y el resumen
 // «En la sesión anterior…» que el DM prepara (sin IA o con Claude) y a los jugadores les sale en grande al entrar.
+// También las imágenes que el DM ya ha compartido, para volver a verlas o enseñarlas (DmImageLibrary, en Images.tsx).
 import { useState } from 'react';
 import { useParty } from '../party/client';
 import type { Npc, NpcAttitude, Quest, QuestStatus, RoomView } from '../party/protocol';
@@ -7,7 +8,7 @@ import { lastSessionRange, localRecap, recapIsEmpty, recapMaterial, recapTranscr
 import { describeError, recapWithClaude } from '../ai';
 import { Modal, Section } from './common';
 import { confirmDelete } from './Confirm';
-import { useImageUrl } from './Images';
+import { DmImageLibrary, useImageUrl } from './Images';
 import { useStore } from '../store';
 import { T, locale } from '../i18n';
 
@@ -214,6 +215,7 @@ export function DmCampaignTab() {
       <Section title={T('👥 Personajes no jugadores', '👥 Non-player characters')} right={<button className="btn small" onClick={() => setNpc('new')}>＋ {T('Nuevo', 'New')}</button>}>
         {view.npcs.length ? <NpcGrid npcs={view.npcs} dm onOpen={(n) => setNpc(n)} /> : <p className="small muted">{T('Apunta aquí a quién van a conocer. Cuando lo conozcan, márcalo y les aparecerá con su retrato.', 'Note here who they will meet. When they do, tick it and they’ll see them with their portrait.')}</p>}
       </Section>
+      <DmImageLibrary view={view} />
       {quest && <QuestForm initial={quest === 'new' ? undefined : quest} onClose={() => setQuest(null)} />}
       {npc && <NpcForm initial={npc === 'new' ? undefined : npc} view={view} onClose={() => setNpc(null)} />}
     </div>

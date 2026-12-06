@@ -2,7 +2,7 @@
 // SRD 5.2 (CC-BY-4.0) y del Player’s Handbook 2024 generados en spellsGen.ts. Sirven para el texto
 // predictivo, la lista de disponibles, explicar conjuros al mantenerlos pulsados y completar datos al importar.
 import { GEN_SPELLS } from './spellsGen';
-import type { Tr } from '../i18n';
+import { L, type Tr } from '../i18n';
 
 export interface SpellInfo {
   name: Tr;
@@ -142,11 +142,87 @@ export const SPELLS: SpellInfo[] = [...HAND_SPELLS, ...GEN_SPELLS];
 
 const key = (n: string) => n.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
-/** Busca un conjuro por su nombre en español o inglés */
+const byKey = (k: string) => SPELLS.find((sp) => key(sp.name.es) === k || key(sp.name.en) === k);
+
+/** Magos de los nombres del Manual del Jugador 2024 que el SRD quita («Tasha's Hideous Laughter» → «Hideous Laughter») */
+const OWNER = /\b(?:de )?(?:tasha|tenser|melf|bigby|otiluke|leomund|mordenkainen|evard|rary|drawmij|nystul|otto)s?\b/g;
+/** Los que además cambian de nombre en el SRD */
+const OWNER_ALIAS: Record<string, string> = {
+  hand: 'Arcane Hand', mano: 'Arcane Hand', sword: 'Arcane Sword', espada: 'Arcane Sword',
+  'magic aura': 'Arcanist’s Magic Aura', 'aura magica': 'Arcanist’s Magic Aura', 'choza diminuta': 'Tiny Hut',
+};
+
+/** Busca un conjuro por su nombre en español o inglés (también con el mago del nombre: «Risa horrible de Tasha») */
 export function findSpell(name: string): SpellInfo | undefined {
   const k = key(name);
   if (!k) return undefined;
-  return SPELLS.find((sp) => key(sp.name.es) === k || key(sp.name.en) === k);
+  const hit = byKey(k);
+  if (hit) return hit;
+  const bare = k.replace(OWNER, ' ').replace(/\s+/g, ' ').trim();
+  if (!bare || bare === k) return undefined;
+  return byKey(bare) ?? (OWNER_ALIAS[bare] ? byKey(key(OWNER_ALIAS[bare])) : undefined);
+}
+
+/**
+ * Conjuro de la ficha al día con la base de 2024: nivel, tiempo de lanzamiento, alcance, componentes, concentración y
+ * ritual salen de la base (así no quedan datos de 2014 de fichas importadas o antiguas). El nombre y las notas no se tocan.
+ */
+export function refreshSpell<S extends { name: string; level: number; castingTime: string; range: string; concentration: boolean; ritual?: boolean; material?: boolean; components?: string }>(sp: S): S {
+  const info = findSpell(sp.name);
+  if (!info) return sp;
+  return { ...sp, level: info.level, castingTime: L(info.time), range: L(info.range), components: info.components, material: info.components.includes('M'), concentration: info.concentration, ritual: info.ritual };
+}
+
+export interface SpellDice {
+  /** Hace daño o cura */
+  kind: 'damage' | 'heal';
+  /** Dados que tirar, ya con el espacio usado, el nivel del personaje (trucos) y el modificador si lo suma: «4d8+3» */
+  expr: string;
+  /** Pide tirada de ataque de conjuro */
+  attack: boolean;
+  /** Pide salvación al objetivo */
+  save: boolean;
+}
+
+const MOD_TEXT = '(\\s*\\+\\s*your spellcasting(?: ability)? modifier|\\s+plus your spellcasting ability modifier)?';
+const DAMAGE_RE = new RegExp(`(\\d+)d(\\d+)(?:\\s*\\+\\s*(\\d+))?${MOD_TEXT}\\s+(?:[A-Za-z]+\\s+){0,2}?(?:damage|acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder)\\b`, 'i');
+const HEAL_RE = new RegExp(`regains?\\s+(?:Hit Points equal to\\s+)?(\\d+)d(\\d+)(?:\\s*\\+\\s*(\\d+))?${MOD_TEXT}`, 'i');
+const UPCAST_RE = /(?:\+|increases by )(\d+)d(\d+)\s*(?:for each|per)\s*(?:spell )?slot level above (\d)/i;
+
+/**
+ * Dados de daño o curación de un conjuro de la base (reglas 2024), para tirarlos en combate: suma los del espacio de
+ * nivel superior y, en los trucos, los del nivel del personaje (5, 11 y 17). null si el conjuro no hace ni una cosa ni otra.
+ */
+/** Qué tirada pide un conjuro: ataque de conjuro o salvación de los objetivos (aunque no haga daño, como Risa horrible) */
+export const spellRolls = (info: SpellInfo): { attack: boolean; save: boolean } => ({
+  attack: /spell attack/i.test(info.text.en),
+  save: /\bsave\b|saving throw/i.test(info.text.en),
+});
+
+export function spellDice(info: SpellInfo, o: { charLevel: number; slot?: number; mod?: number }): SpellDice | null {
+  const t = info.text.en;
+  const dmg = t.match(DAMAGE_RE);
+  const heal = dmg ? null : t.match(HEAL_RE);
+  const m = dmg ?? heal;
+  if (!m) return null;
+  let count = Number(m[1]);
+  const size = Number(m[2]);
+  const flat = Number(m[3] ?? 0);
+  const addMod = !!m[4];
+  // Trucos: más dados al subir de nivel (salvo los que suman rayos, como Descarga sobrenatural)
+  if (info.level === 0 && /level 5|levels 5|scales/i.test(t) && !/\bbeams?\b/i.test(t)) count *= 1 + [5, 11, 17].filter((l) => o.charLevel >= l).length;
+  let extra = '';
+  const up = t.match(UPCAST_RE);
+  if (up && o.slot && o.slot > Number(up[3])) {
+    const n = Number(up[1]) * (o.slot - Number(up[3]));
+    if (Number(up[2]) === size) count += n; else extra = `+${n}d${up[2]}`;
+  }
+  const bonus = flat + (addMod ? o.mod ?? 0 : 0);
+  return {
+    kind: dmg ? 'damage' : 'heal',
+    expr: `${count}d${size}${extra}${bonus ? (bonus > 0 ? `+${bonus}` : `${bonus}`) : ''}`,
+    ...spellRolls(info),
+  };
 }
 
 /** Componentes de un conjuro de la ficha: los guardados, los de la base de datos o al menos la M si se marcó material */

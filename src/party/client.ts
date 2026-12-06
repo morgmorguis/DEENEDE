@@ -11,7 +11,7 @@ import { rollAsk } from './rolls';
 import { CLOUD_SERVER, type ClientMessage, type Command, type Gift, type PcSummary, type Role, type RoomView, type ServerMessage } from './protocol';
 import { COIN_KEYS, NO_COINS, coinsInGold, coinsText, itemLine, payCoins, valueText } from '../rules/items';
 import { placeReceived, wearable } from '../rules/stash';
-import { setEquipped } from '../rules/gear';
+import { abilityScores, setEquipped } from '../rules/gear';
 import { categoryIcon } from '../imageCategories';
 import { backupNow, isMyGame, patchGame, scheduleBackup } from './myGames';
 import { hitDiceText } from '../rules/multiclass';
@@ -185,6 +185,7 @@ export function summaryOf(c: Character): PcSummary {
     ac: armorClass(c).value,
     speed: speed(c).value,
     passive: passivePerception(c),
+    dex: abilityScores(c).scores.dex,
     conditions: [...c.conditions.map(conditionName), ...c.effects.map((e) => e.name)],
     concentration: c.concentratingOn,
     deathSaves: c.hp.current === 0 && !c.dead ? c.deathSaves : null,
@@ -210,6 +211,9 @@ let unsubSheet: (() => void) | null = null;
 let lastSummary = '';
 /** Última petición de sincronizar a la que ya se ha respondido */
 let syncedFor = 0;
+/** Combate (evento «empiezan los turnos») para el que ya se subió la ficha (se recuerda si se recarga la app) */
+const COMBAT_SHEET_KEY = 'di-en-di-ficha-combate';
+let combatSheetFor = (() => { try { return localStorage.getItem(COMBAT_SHEET_KEY) ?? ''; } catch { return ''; } })();
 /** La conexión en curso la ha pedido el usuario (no es una reconexión automática) */
 let freshJoin = false;
 /** Tiradas secretas ya respondidas desde este dispositivo */
@@ -302,6 +306,17 @@ export const useParty = create<PartyState>((set, get) => {
     if (!uploadSheet()) return;
     syncedFor = view.syncRequest;
     if (view.open) useStore.getState().showToast(T('☁️ El DM ha guardado tu ficha en el servidor', '☁️ The DM saved your sheet on the server'), []);
+  };
+
+  /** Al empezar los turnos de un combate en el que está tu personaje, la app sube tu ficha: es la que verá el DM al tocar tu cara */
+  const reconcileCombatSheet = (view: RoomView) => {
+    if (view.you.role !== 'player' || !view.encounter.active || view.encounter.phase !== 'running') return;
+    if (!view.encounter.order.some((x) => x.kind === 'pc' && x.ownerId === view.you.id)) return;
+    const begin = [...view.log].reverse().find((ev) => ev.kind === 'begin');
+    if (!begin || combatSheetFor === begin.id) return;
+    if (!uploadSheet()) return;
+    combatSheetFor = begin.id;
+    try { localStorage.setItem(COMBAT_SHEET_KEY, begin.id); } catch { /* sin almacenamiento */ }
   };
 
   /** Tiradas secretas que pide el DM: las tira la app sola, sin enseñar nada, y manda el resultado */
@@ -446,6 +461,7 @@ export const useParty = create<PartyState>((set, get) => {
         reconcileGifts(msg.view);
         reconcileShared(msg.view);
         reconcileSync(msg.view);
+        reconcileCombatSheet(msg.view);
         reconcileSecretRolls(msg.view);
       } else if (msg.t === 'sheet') {
         applySheet(msg);
@@ -606,6 +622,15 @@ export async function fetchSavedSheet(): Promise<Character[] | null> {
   if (!r.ok) return null;
   const chars = parseBackup(await r.text()).characters;
   return chars.length ? chars : null;
+}
+
+/** DM: la ficha que subió un jugador (la del último combate en el que entró, o la de la última sincronización) */
+export async function fetchMemberSheet(memberId: string): Promise<Character | null> {
+  const conn = useParty.getState().conn;
+  if (!conn?.dmKey) return null;
+  const r = await fetch(`${httpBase(conn.url)}/api/sheet?dm=${encodeURIComponent(conn.dmKey)}&id=${encodeURIComponent(memberId)}`);
+  if (!r.ok) return null;
+  return parseBackup(await r.text()).characters[0] ?? null;
 }
 
 /** DM: descarga todas las fichas guardadas en un archivo de copia (se importa en Ajustes → Copia de seguridad) */

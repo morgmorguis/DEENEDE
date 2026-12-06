@@ -311,7 +311,7 @@ const server = http.createServer((req, res) => {
   }
   // Imágenes y ficha guardada de un jugador de una partida de PC enlazada: la nube se las pide a ese PC
   if (req.method === 'GET' && (url.pathname === '/api/sheet' || url.pathname.startsWith('/img/'))) {
-    const tok = url.searchParams.get('token') ?? url.searchParams.get('t') ?? '';
+    const tok = url.searchParams.get('token') ?? url.searchParams.get('t') ?? (url.pathname === '/api/sheet' ? url.searchParams.get('dm') : null) ?? '';
     const host = tok && !gameByToken(tok) ? hub.hostByToken(tok) : undefined;
     if (host) {
       void hub.get(host, `${url.pathname}${url.search}`).then((r) => {
@@ -383,6 +383,17 @@ const server = http.createServer((req, res) => {
     const readSheet = (g: Game, id: string): { characters?: unknown[] } | null => {
       try { return JSON.parse(fs.readFileSync(path.join(g.sheetDir, `${id}.json`), 'utf8')); } catch { return null; }
     };
+    // El DM: la ficha de un jugador (la que subió al empezar el último combate o al sincronizar)
+    if (url.pathname === '/api/sheet' && url.searchParams.get('dm')) {
+      const g = gameByDm(url.searchParams.get('dm'));
+      const id = url.searchParams.get('id') ?? '';
+      const m = g?.room.members.find((x) => x.id === id && x.role === 'player');
+      if (!g) { res.statusCode = 403; res.end('{"error":"not-allowed"}'); return; }
+      const file = m ? readSheet(g, m.id) : null;
+      if (!file) { res.statusCode = 404; res.end('{"error":"no-sheet"}'); return; }
+      res.end(JSON.stringify(file));
+      return;
+    }
     if (url.pathname === '/api/sheet') {
       const token = url.searchParams.get('token');
       const g = gameByToken(token);

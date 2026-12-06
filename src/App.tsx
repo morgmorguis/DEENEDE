@@ -11,7 +11,7 @@ import { Toast } from './components/common';
 import { armorClass } from './rules/calc';
 import { classById } from './rules/srd';
 import { InfoBubble } from './components/InfoBubble';
-import { CombatReportModal, saveCombatReport, DmCombatTab, DmLogin, EncounterInvite, PartyTab, TurnBanner, TvView, isDmEntry } from './components/Party';
+import { CombatReportModal, saveCombatReport, DmCombatTab, DmLogin, EncounterInvite, MiniLog, PartyTab, PlayerCombatTab, TurnBanner, TvView, isDmEntry } from './components/Party';
 import { DmRosterTab } from './components/DmRoster';
 import { TreasureTab } from './components/Treasure';
 import { DmGroupTab } from './components/DmGroup';
@@ -99,13 +99,13 @@ export default function App() {
       if (v) saveCombatReport(v);
     } else if (sharedCombat && before.phase === 'setup' && sharedPhase === 'running' && !needAccept) {
       play('combat', T('¡A LUCHAR!', 'FIGHT!'));
-      if (!dmMode) setTab('party');
+      if (!dmMode) setTab('combat');
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sharedCombat, sharedPhase, play, dmMode]);
   const accepted = () => {
     play('combat', undefined, T('Revisa tu estado y pulsa «Listo»', 'Check your status and tap “Ready”'));
-    setTab('party');
+    setTab('combat');
   };
   useEffect(() => {
     if (!avatarOn && tab === 'avatar') setTab('sheet');
@@ -127,7 +127,6 @@ export default function App() {
   const cls = classById(c.classId);
 
   // Iconos pixel art de public/iconos (scripts/arte/iconos.py); el punto indica partida conectada o combate compartido
-  const live = sharedCombat ? 'combat' : partyOnline ? 'online' : undefined;
   const tabs: { id: Tab; icon: string; label: string; short?: string; dot?: string }[] = dmMode ? [
     { id: 'party', icon: 'party', label: T('Partida', 'Game') },
     { id: 'dmcombat', icon: 'combat', label: T('Combate', 'Combat'), dot: sharedCombat ? 'combat' : preparing ? 'online' : undefined },
@@ -140,8 +139,8 @@ export default function App() {
   ] : [
     { id: 'sheet', icon: 'sheet', label: T('Hoja', 'Sheet') },
     ...(avatarOn ? [{ id: 'avatar' as Tab, icon: 'avatar', label: T('Aspecto', 'Looks') }] : []),
-    { id: 'combat', icon: 'combat', label: T('Combate', 'Combat') },
-    { id: 'party', icon: 'party', label: T('Partida', 'Game'), dot: live },
+    { id: 'combat', icon: 'combat', label: T('Combate', 'Combat'), dot: sharedCombat ? 'combat' : undefined },
+    { id: 'party', icon: 'party', label: T('Partida', 'Game'), dot: partyOnline ? 'online' : undefined },
     { id: 'assistant', icon: 'assistant', label: T('Asistente', 'Assistant'), short: T('Chat', 'Chat') },
     { id: 'rules', icon: 'rules', label: T('Reglas', 'Rules') },
     { id: 'settings', icon: 'settings', label: T('Ajustes', 'Settings') },
@@ -189,7 +188,7 @@ export default function App() {
         <ErrorBoundary key={tab} where={tab} onBack={() => setTab(dmMode ? 'party' : 'sheet')}>
         {tab === 'sheet' && <SheetTab />}
         {avatarOn && tab === 'avatar' && <AvatarTab />}
-        {tab === 'combat' && <CombatTab />}
+        {tab === 'combat' && (sharedCombat && !dmMode ? <PlayerCombatTab /> : <CombatTab />)}
         {tab === 'party' && <PartyTab />}
         {tab === 'roster' && <DmRosterTab />}
         {tab === 'treasure' && <TreasureTab />}
@@ -208,6 +207,7 @@ export default function App() {
       <TransitionFx />
       <ImageNotifier />
       <TurnBanner />
+      <MiniLog />
       {!dmMode && <RecapNotifier />}
       {!dmMode && !needAccept && <RollPrompt />}
       {needAccept && view && (

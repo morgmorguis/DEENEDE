@@ -1506,3 +1506,106 @@ html[data-design='retro'] :is(.grim-entry, .grim-toc-ch, .drawer.grimoire, .grim
 .roll-prompt, .recap-modal { padding: 14px 16px 18px; overflow-y: auto; display: grid; gap: 8px; border-radius: 12px; margin: 16px; }
 .roll-prompt > *, .recap-modal > * { margin: 0; }
 .roll-prompt { max-width: 420px; }
+
+/* =====================================================================
+   SESIÓN 6: combate del jugador, objetivos múltiples, estados con explicación,
+   ventanita del registro, notas en el registro, kill count del grupo y ficha de solo lectura
+   ===================================================================== */
+/* Estados (Aturdido, Incapacitado…) con su explicación al pasar por encima o tocarlos */
+.has-tip { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
+.cond-wrap { display: inline-flex; align-items: center; gap: 2px; }
+.cond-tip { width: min(320px, calc(100vw - 24px)); }
+.cond-tip-list { margin: 6px 0 2px; padding-left: 18px; font-size: 13px; }
+.cond-tip-list li { margin: 2px 0; }
+
+/* Resumen de magia (característica, ataque, CD, espacios) */
+.magic-summary { display: grid; gap: 6px; padding: 8px 10px; margin: 6px 0; border-radius: 10px; border: 1px solid var(--blue); background: color-mix(in srgb, var(--blue) 10%, var(--card)); }
+.magic-summary.compact { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13px; }
+.magic-summary p { margin: 0; }
+.ms-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.ms-ab b, .ms-num b { color: var(--gold2); }
+.ms-slots { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--muted); }
+.ms-slots .none { opacity: .45; text-decoration: line-through; }
+.ms-pips { font-style: normal; letter-spacing: 1px; color: var(--blue); }
+.spell-rule { margin: 4px 0 8px; padding: 6px 8px; border-left: 3px solid var(--blue); background: var(--card); border-radius: 0 8px 8px 0; white-space: pre-line; max-height: 180px; overflow-y: auto; }
+
+/* Objetivos: aliados y enemigos separados; varios a la vez */
+.target-group { display: grid; gap: 2px; margin: 4px 0; }
+.tg-title { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.target-group.allies .tg-title { color: var(--green); }
+.target-group.foes .tg-title { color: var(--red); }
+.target-head { align-items: center; gap: 8px; margin-top: 6px; }
+.target-chip.ally { border-style: dashed; }
+.target-chip.ally.on { border-style: solid; border-color: var(--green); box-shadow: 0 0 0 2px var(--green); }
+.target-chip.down { opacity: .6; }
+.per-targets { display: grid; gap: 6px; margin: 4px 0 8px; padding: 8px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); }
+.per-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 4px 6px; border-radius: 8px; border-left: 3px solid var(--gold); background: var(--card2); }
+.per-row.hit { border-left-color: var(--red); }
+.per-row.half { border-left-color: var(--gold); }
+.per-row.miss { border-left-color: var(--line); opacity: .7; }
+.per-row.heal { border-left-color: var(--green); }
+.per-name { flex: 1; min-width: 90px; font-weight: 700; }
+.per-res { display: inline-flex; gap: 2px; }
+.per-res button { min-width: 36px; min-height: 36px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg2); color: var(--text); font: inherit; cursor: pointer; }
+.per-res button.on { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); background: var(--card); }
+.per-amount { width: 72px; text-align: center; font-size: 1.05rem; }
+
+/* Notas en el registro */
+.log-note-btn { background: none; border: 0; padding: 0 4px; font-size: .9rem; cursor: pointer; opacity: .55; vertical-align: middle; }
+.log-note-btn:hover, .log-note-btn:focus-visible { opacity: 1; }
+.party-log.compact { max-height: none; font-size: 12px; gap: 3px; }
+
+/* Ventanita del registro, siempre a la vista durante el combate */
+.mini-log { position: fixed; z-index: 35; left: 8px; bottom: calc(var(--nav-h) + 8px + env(safe-area-inset-bottom)); width: min(340px, calc(100vw - 96px)); max-height: 34vh; display: flex; flex-direction: column; border-radius: 12px; border: 2px solid var(--gold); background: color-mix(in srgb, var(--bg2) 94%, transparent); box-shadow: 0 8px 24px rgba(0, 0, 0, .55); overflow: hidden; }
+.mini-log-head { display: flex; align-items: center; gap: 2px; padding: 2px 4px 2px 10px; font-size: 13px; border-bottom: 1px solid var(--line); }
+.mini-log-head .icon-btn { min-width: 32px; min-height: 32px; padding: 2px 6px; font-size: 1rem; }
+.mini-log > .party-log, .mini-log > p { overflow-y: auto; padding: 6px 10px; margin: 0; }
+.mini-log.folded { width: auto; max-width: min(340px, calc(100vw - 96px)); }
+.mini-log.folded .mini-log-head { border-bottom: 0; }
+@media (min-width: 900px) {
+  .mini-log { left: calc(var(--rail) + 16px); bottom: 24px; width: 380px; max-height: 40vh; }
+}
+
+/* Pestaña Combate del jugador cuando hay combate compartido */
+.player-combat .combat-card { border-color: var(--red); }
+.face-btn { padding: 0; cursor: pointer; }
+.face-btn:hover, .face-btn:focus-visible { box-shadow: 0 0 0 3px var(--gold); }
+
+/* Kill count del grupo (Partida y diario) */
+.party-kills { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.pk-card { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card2); }
+.pk-card.mine { border-color: var(--gold); }
+.pk-card.npc { border-style: dashed; }
+.pk-head { display: flex; align-items: center; gap: 8px; }
+.party-kills .kill-chip { background: var(--card); border-color: var(--line); color: var(--text); }
+.party-kills-wrap { margin-top: 12px; padding-top: 8px; border-top: 2px dashed var(--parch-rule); }
+.party-kills-wrap h4 { margin: 0 0 6px; }
+.party-kills-wrap .pk-card { background: var(--parch-input); border-color: var(--parch-border); color: var(--parch-ink); }
+.party-kills-wrap .pk-card.mine { border-color: var(--parch-accent); }
+.party-kills-wrap .kill-chip { background: var(--parch-btn); border-color: var(--parch-btn-border); color: var(--parch-ink); }
+.party-kills-wrap .member-face { width: 28px; height: 28px; }
+
+/* Ficha de solo lectura (el DM mira la de un jugador) */
+.ro-sheet { display: grid; gap: 10px; }
+.ro-head { display: flex; align-items: center; gap: 10px; }
+.ro-face { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 2px solid var(--gold); }
+.ro-name { display: block; font-size: 1.1rem; color: var(--gold2); }
+.ro-stats { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; }
+.ro-abilities { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.ro-ab { display: grid; justify-items: center; gap: 1px; padding: 6px 2px; border-radius: 8px; background: var(--card2); border: 1px solid var(--line); text-align: center; }
+.ro-ab b { font-size: 1.15rem; }
+.ro-block { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); }
+.ro-block > summary, .ro-block > b:first-child { cursor: pointer; font-weight: 700; }
+.ro-skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 10px; font-size: 13px; margin-top: 4px; }
+.ro-skills .prof { color: var(--gold2); }
+.ro-line { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; padding: 3px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+.ro-line:last-child { border-bottom: 0; }
+@media (max-width: 420px) { .ro-abilities { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Biblioteca de imágenes compartidas del DM (Campaña) */
+.img-lib-tools { align-items: center; gap: 8px; margin: 6px 0; }
+.img-lib-tools .segmented { margin: 0; }
+.img-lib-tools input[type="search"] { min-width: 160px; }
+
+/* Ataques del DM: una caja por ataque */
+.atk-list .atk-row { gap: 4px; }
+.atk-list .atk-add { align-self: flex-start; margin-top: 2px; }
