@@ -4,7 +4,10 @@ import { createPortal } from 'react-dom';
 import { conditionByName } from '../rules/srd';
 import { T } from '../i18n';
 
-type Info = NonNullable<ReturnType<typeof conditionByName>>;
+export type TipInfo = { title: string; short: string; effects: string[] };
+type Info = TipInfo;
+/** Que un toque en la explicación no llegue a lo que hay debajo (la fila del combatiente abre su ficha) */
+const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
 function Tip({ anchor, info, pinned, onClose }: { anchor: DOMRect; info: Info; pinned: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -25,10 +28,10 @@ function Tip({ anchor, info, pinned, onClose }: { anchor: DOMRect; info: Info; p
   }, [onClose]);
   return createPortal(
     <>
-      {pinned && <div className="bubble-backdrop" onPointerDown={onClose} />}
-      <div ref={ref} className="info-bubble cond-tip" role="tooltip" style={pos ? { left: pos.left, top: pos.top } : { visibility: 'hidden', left: 0, top: 0 }} onClick={onClose}>
+      {pinned && <div className="bubble-backdrop" onPointerDown={stop} onClick={(e) => { stop(e); onClose(); }} />}
+      <div ref={ref} className="info-bubble cond-tip" role="tooltip" style={pos ? { left: pos.left, top: pos.top } : { visibility: 'hidden', left: 0, top: 0 }} onPointerDown={stop} onClick={(e) => { stop(e); onClose(); }}>
         <div className="ib-head"><b>{info.title}</b><span className="ib-sub">{info.short}</span></div>
-        <ul className="cond-tip-list">{info.effects.map((x, i) => <li key={i}>{x}</li>)}</ul>
+        {info.effects.length > 0 && <ul className="cond-tip-list">{info.effects.map((x, i) => <li key={i}>{x}</li>)}</ul>}
         {pinned && <span className="ib-close">{T('Toca para cerrar', 'Tap to close')}</span>}
       </div>
     </>,
@@ -38,27 +41,32 @@ function Tip({ anchor, info, pinned, onClose }: { anchor: DOMRect; info: Info; p
 
 /** Etiqueta de un estado; si es un estado conocido, su descripción sale al pasar el ratón o al tocarla */
 export function CondChip({ name, className = '', children }: { name: string; className?: string; children?: ReactNode }) {
-  const info = conditionByName(name);
+  return <TipChip info={conditionByName(name)} className={`cond-chip ${className}`}>{children ?? name}</TipChip>;
+}
+
+/** Etiqueta con explicación: al pasar el ratón por encima (ordenador) o al tocarla (móvil) sale qué significa */
+export function TipChip({ info, className = '', children }: { info: TipInfo | null; className?: string; children: ReactNode }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const [pinned, setPinned] = useState(false);
   const close = () => { setPinned(false); setAnchor(null); };
-  if (!info) return <span className={`cond-chip ${className}`}>{children ?? name}</span>;
+  if (!info) return <span className={className}>{children}</span>;
   const open = () => { if (ref.current) setAnchor(ref.current.getBoundingClientRect()); };
   return (
     <>
       <span
         ref={ref}
-        className={`cond-chip has-tip ${className}`}
+        className={`has-tip ${className}`}
         role="button"
         tabIndex={0}
         aria-label={`${info.title}: ${info.short}`}
         onPointerEnter={(e) => { if (e.pointerType === 'mouse') open(); }}
         onPointerLeave={(e) => { if (e.pointerType === 'mouse' && !pinned) setAnchor(null); }}
         onClick={(e) => { e.stopPropagation(); if (pinned) close(); else { setPinned(true); open(); } }}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPinned(true); open(); } else if (e.key === 'Escape') close(); }}
+        onPointerDown={stop}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setPinned(true); open(); } else if (e.key === 'Escape') close(); }}
       >
-        {children ?? name}
+        {children}
       </span>
       {anchor && <Tip anchor={anchor} info={info} pinned={pinned} onClose={close} />}
     </>

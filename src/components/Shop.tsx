@@ -37,7 +37,7 @@ export function DmShop({ view }: { view: RoomView }) {
   const patch = (id: string, p: Partial<ShopItem>) => setDraft({ ...draft, items: draft.items.map((x) => (x.id === id ? { ...x, ...p } : x)) });
   const sales = view.gifts.filter((g) => g.shop).slice(-30).reverse();
   return (
-    <Section title={T('🏪 Tienda', '🏪 Shop')} right={<span className={`shop-state ${saved.open ? 'on' : ''}`}>{saved.open ? T('Abierta', 'Open') : T('Cerrada', 'Closed')}</span>}>
+    <Section title={T('⛺ Tienda', '⛺ Shop')} right={<span className={`shop-state ${saved.open ? 'on' : ''}`}>{saved.open ? T('Abierta', 'Open') : T('Cerrada', 'Closed')}</span>}>
       <p className="small muted">{T('Pon lo que vende el mercader y ábrela: los jugadores compran desde «Partida». Se les cobra al llegar a su ficha y la compra queda en el registro de entregas.', 'Add what the merchant sells and open it: players buy from “Game”. They’re charged when it reaches their sheet and the purchase stays in the gift log.')}</p>
       <label className="field">{T('Nombre', 'Name')}<input value={draft.name} placeholder={T('La Forja de Durgan', 'Durgan’s Forge')} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
       <ul className="shop-list">
@@ -59,7 +59,7 @@ export function DmShop({ view }: { view: RoomView }) {
         <button className="btn grow" disabled={!dirty} onClick={() => save()}>💾 {dirty ? T('Guardar cambios', 'Save changes') : T('Guardada', 'Saved')}</button>
         {saved.open
           ? <button className="btn grow" onClick={() => save(false)}>🔒 {T('Cerrar la tienda', 'Close the shop')}</button>
-          : <button className="btn primary grow" disabled={!draft.items.length} onClick={() => save(true)}>🔓 {T('Abrir a los jugadores', 'Open to players')}</button>}
+          : <button className="btn primary grow" disabled={!draft.items.length} onClick={() => save(true)}>🔑 {T('Abrir a los jugadores', 'Open to players')}</button>}
       </div>
       {sales.length > 0 && (
         <details>
@@ -88,11 +88,11 @@ export function PlayerShop({ view }: { view: RoomView }) {
   const buy = async (x: ShopItem) => {
     const n = qty[x.id] ?? 1;
     const cost = Math.round(x.price * n * 100) / 100;
-    if (!(await askOk(T(`¿Comprar ${n > 1 ? `${n} × ` : ''}${x.item.name} por ${valueText(cost)}?`, `Buy ${n > 1 ? `${n} × ` : ''}${x.item.name} for ${valueText(cost)}?`), { text: T('Te llega a la ficha y se te cobra de tus monedas.', 'It goes to your sheet and is paid from your coins.'), ok: T('🪙 Comprar', '🪙 Buy') }))) return;
+    if (!(await askOk(T(`¿Comprar ${n > 1 ? `${n} × ` : ''}${x.item.name} por ${valueText(cost)}?`, `Buy ${n > 1 ? `${n} × ` : ''}${x.item.name} for ${valueText(cost)}?`), { text: T('Te llega a la ficha y se te cobra de tus monedas.', 'It goes to your sheet and is paid from your coins.'), ok: T('💰 Comprar', '💰 Buy') }))) return;
     send({ t: 'buy', itemId: x.id, qty: n });
   };
   return (
-    <Section title={`🏪 ${shop.name}`} right={<span className="small">💰 {valueText(Math.max(0, gold))}</span>}>
+    <Section title={`⛺ ${shop.name}`} right={<span className="small">💰 {valueText(Math.max(0, gold))}</span>}>
       <ul className="shop-list">
         {shop.items.map((x) => {
           const n = qty[x.id] ?? 1;
@@ -103,7 +103,7 @@ export function PlayerShop({ view }: { view: RoomView }) {
               <button className="plain grow shop-name" onClick={() => setShow(x)}><span className="item-dot" style={{ background: RARITY[x.item.rarity].color }} aria-hidden /> {x.item.name}</button>
               <span className="small"><b>{valueText(x.price)}</b>{x.stock != null && <span className="tiny muted"> · {out ? T('agotado', 'sold out') : T(`quedan ${x.stock}`, `${x.stock} left`)}</span>}</span>
               {!out && <input className="num-input" type="number" min={1} max={x.stock ?? 99} value={n} aria-label={T('Cantidad', 'Quantity')} onChange={(e) => setQty({ ...qty, [x.id]: Math.max(1, Math.min(x.stock ?? 99, Math.round(Number(e.target.value) || 1))) })} style={{ width: '3.4em' }} />}
-              <button className="btn small primary" disabled={cant} title={cant && !out ? T('No te llega el dinero', 'You can’t afford it') : undefined} onClick={() => void buy(x)}>🪙</button>
+              <button className="btn small primary" disabled={cant} title={cant && !out ? T('No te llega el dinero', 'You can’t afford it') : undefined} onClick={() => void buy(x)}>💰</button>
             </li>
           );
         })}

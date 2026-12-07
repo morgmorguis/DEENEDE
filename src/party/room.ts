@@ -7,7 +7,7 @@ import type {
 } from './protocol';
 import { COMBAT_SCENES, isImageCategory, pickCombatScene } from './protocol';
 import { applyTable, isKnownNpcPortrait, markSession, normalizeTable, tableView } from './table';
-import { attacksNote } from './rosterAttacks';
+import { attacksNote, cleanAttacks } from './rosterAttacks';
 
 export interface StoredMember extends Member { token: string }
 
@@ -304,6 +304,7 @@ function newCombatant(p: Partial<Combatant>): Combatant {
     ...(typeof p.dex === 'number' ? { dex: Math.max(1, Math.min(30, Math.round(p.dex))) } : {}),
     ...(p.color ? { color: p.color } : {}),
     ...(cleanLoot(p.loot) ? { loot: cleanLoot(p.loot)! } : {}),
+    ...(cleanAttacks(p.attacks) ? { attacks: cleanAttacks(p.attacks)! } : {}),
   };
 }
 
@@ -448,7 +449,7 @@ export function apply(room: Room, memberId: string, cmd: Command): Result {
         const wasUp = (target.hp ?? 1) > 0;
         applyHp(target, cmd.kind, amount);
         if (target.kind === 'pc' && target.ownerId) {
-          effects.push({ to: target.ownerId, ops: [cmd.kind === 'heal' ? { op: 'heal', amount, from: actor.name } : { op: 'damage', amount, from: actor.name }] });
+          effects.push({ to: target.ownerId, ops: [cmd.kind === 'heal' ? { op: 'heal', amount, from: actor.name } : { op: 'damage', amount, from: actor.name, ...(typeof cmd.damageType === 'string' && /^[a-z]{3,12}$/.test(cmd.damageType) ? { damageType: cmd.damageType } : {}) }] });
         }
         pushLog(r, { kind: cmd.kind, actorId: actor.id, actor: actor.name, targetId: target.id, target: target.name, amount, roll: cmd.roll ?? null, after: describeHp(target), ...(cmd.text ? { text: String(cmd.text).slice(0, 300) } : {}), ...extra });
         // Quién dio el golpe final
@@ -728,6 +729,19 @@ export function apply(room: Room, memberId: string, cmd: Command): Result {
       if (typeof cmd.patch.showPartyHp === 'boolean') r.settings.showPartyHp = cmd.patch.showPartyHp;
       return { room: r, effects };
     }
+    case 'sheetUse': {
+      // El DM gasta algo de la ficha de un jugador: se lo pide a su app (que lo aplica y avisa)
+      const to = r.members.find((m) => m.id === cmd.memberId && m.role === 'player');
+      const u = cmd.use;
+      if (!to || !u || !['resource', 'slot', 'feature', 'spell', 'item'].includes(u.kind) || typeof u.name !== 'string') return { room, effects: [], error: 'no-target' };
+      effects.push({ to: to.id, ops: [{ op: 'use', from: me.name || 'DM', use: {
+        kind: u.kind, name: u.name.slice(0, 80),
+        ...(typeof u.id === 'string' ? { id: u.id.slice(0, 40) } : {}),
+        ...(typeof u.level === 'number' ? { level: Math.max(1, Math.min(9, Math.round(u.level))) } : {}),
+        ...(u.undo ? { undo: true } : {}),
+      } }] });
+      return { room, effects };
+    }
     case 'giftCancel': {
       const g = r.gifts.find((x) => x.id === cmd.id);
       if (!g || g.delivered) return { room, effects: [], error: 'gift-delivered' };
@@ -824,6 +838,7 @@ export function apply(room: Room, memberId: string, cmd: Command): Result {
       const wasHidden = c.hidden;
       Object.assign(c, cmd.patch, { id: c.id });
       if ('loot' in cmd.patch) { const l = cleanLoot(cmd.patch.loot); if (l) c.loot = l; else delete c.loot; }
+      if ('attacks' in cmd.patch) { const a = cleanAttacks(cmd.patch.attacks); if (a) c.attacks = a; else delete c.attacks; }
       if (wasHidden && !c.hidden && phaseOf(e) !== 'prep') pushLog(r, { kind: 'reveal', targetId: c.id, target: c.name });
       if (c.kind === 'pc' && c.ownerId && ('hp' in cmd.patch || 'temp' in cmd.patch) && c.hp != null) effects.push({ to: c.ownerId, ops: [{ op: 'setHp', hp: c.hp, temp: c.temp }] });
       if (!e.begun) r.snapshots = [snap(r)];
@@ -922,7 +937,7 @@ export function viewFor(raw: Room, memberId: string): RoomView | null {
       // Personajes de otros jugadores: su vida solo si el DM lo permite (si no, su estado: herido, ensangrentado…)
       const secret = (c.kind !== 'pc' && !c.showHp) || (c.kind === 'pc' && c.ownerId !== me.id && !room.settings.showPartyHp);
       // De los enemigos no se ve la vida (salvo que el DM la muestre), pero sí cómo están: ileso, herido, ensangrentado, derrotado
-      return { ...rest, hp: secret ? null : c.hp, hpMax: secret ? null : c.hpMax, temp: secret ? 0 : c.temp, ac: c.kind === 'pc' ? c.ac : null, initBonus: undefined, monster: undefined, cr: undefined, counters: undefined, state };
+      return { ...rest, hp: secret ? null : c.hp, hpMax: secret ? null : c.hpMax, temp: secret ? 0 : c.temp, ac: c.kind === 'pc' ? c.ac : null, initBonus: undefined, monster: undefined, cr: undefined, counters: undefined, attacks: undefined, state };
     });
   const log = room.log
     .filter((ev) => dm || ((!ev.actorId || !hiddenIds.has(ev.actorId)) && (!ev.targetId || !hiddenIds.has(ev.targetId))))

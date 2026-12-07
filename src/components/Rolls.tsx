@@ -42,7 +42,7 @@ export function RollAskForm({ view, onSent }: { view: RoomView; onSent?: () => v
   const setKind = (k: RollAsk['kind']) => setAsk(k === 'skill' ? { kind: 'skill', skill: 'percepcion' } : { kind: k, ability: 'dex' });
   const go = () => {
     send({ t: 'rollAsk', ask, dc: Number(dc) || null, secret, to, ...(note.trim() ? { note: note.trim() } : {}) });
-    useStore.getState().showToast(secret ? T('🤫 Tirada secreta pedida', '🤫 Secret roll requested') : T('🎲 Tirada pedida', '🎲 Roll requested'), [askLabel(ask) + (Number(dc) ? ` · CD ${dc}` : ''), secret ? T('La app de cada jugador la tira sola; solo tú ves el resultado.', 'Each player’s app rolls it on its own; only you see the result.') : T('A cada jugador le sale un aviso para tirar.', 'Each player gets a prompt to roll.')]);
+    useStore.getState().showToast(secret ? T('🙈 Tirada secreta pedida', '🙈 Secret roll requested') : T('🎲 Tirada pedida', '🎲 Roll requested'), [askLabel(ask) + (Number(dc) ? ` · CD ${dc}` : ''), secret ? T('La app de cada jugador la tira sola; solo tú ves el resultado.', 'Each player’s app rolls it on its own; only you see the result.') : T('A cada jugador le sale un aviso para tirar.', 'Each player gets a prompt to roll.')]);
     setNote('');
     onSent?.();
   };
@@ -69,10 +69,10 @@ export function RollAskForm({ view, onSent }: { view: RoomView; onSent?: () => v
         <label className="check">{T('CD', 'DC')} <input className="num-input" type="number" min={1} max={40} value={dc} placeholder="—" onChange={(e) => setDc(e.target.value)} style={{ width: '4.5em' }} /></label>
       </div>
       <input value={note} placeholder={T('Qué pasa (opcional): «El suelo cede bajo vuestros pies…»', 'What happens (optional): “The floor gives way…”')} onChange={(e) => setNote(e.target.value)} />
-      <label className="check"><input type="checkbox" checked={secret} onChange={(e) => setSecret(e.target.checked)} /> 🤫 {T('Secreta: la app del jugador la tira sola y solo tú ves el resultado', 'Secret: the player’s app rolls it on its own and only you see the result')}</label>
+      <label className="check"><input type="checkbox" checked={secret} onChange={(e) => setSecret(e.target.checked)} /> 🙈 {T('Secreta: la app del jugador la tira sola y solo tú ves el resultado', 'Secret: the player’s app rolls it on its own and only you see the result')}</label>
       <div className="row wrap">
         <label className="check"><input type="radio" checked={to === 'all'} onChange={() => setTo('all')} /> 👥 {T('Todos', 'Everyone')}</label>
-        <label className="check"><input type="radio" checked={to !== 'all'} onChange={() => setTo(sel)} /> 🎯 {T('Solo a…', 'Only…')}</label>
+        <label className="check"><input type="radio" checked={to !== 'all'} onChange={() => setTo(sel)} /> 👤 {T('Solo a…', 'Only…')}</label>
       </div>
       {to !== 'all' && players.map((m) => (
         <label key={m.id} className="check"><input type="checkbox" checked={sel.includes(m.id)} onChange={(e) => setTo(e.target.checked ? [...sel, m.id] : sel.filter((x) => x !== m.id))} /> {m.online ? '🟢' : '⚪'} {m.summary?.name ?? m.name}</label>
@@ -92,7 +92,7 @@ function RequestCard({ q, view }: { q: RollRequest; view: RoomView }) {
   return (
     <li className={`roll-req ${q.closed ? 'closed' : ''}`}>
       <div className="row">
-        <b className="grow">{q.secret ? '🤫 ' : '🎲 '}{askLabel(q.ask)}{q.dc ? ` · CD ${q.dc}` : ''}</b>
+        <b className="grow">{q.secret ? '🙈 ' : '🎲 '}{askLabel(q.ask)}{q.dc ? ` · CD ${q.dc}` : ''}</b>
         <span className="tiny muted">{hour(q.at)}</span>
         {!q.closed && <button className="btn small" onClick={() => send({ t: 'rollClose', id: q.id })}>{T('Cerrar', 'Close')}</button>}
       </div>
@@ -103,7 +103,7 @@ function RequestCard({ q, view }: { q: RollRequest; view: RoomView }) {
           return (
             <li key={a.memberId} title={a.detail}>
               <span className="grow">{a.name}</span>
-              {a.manual && <span className="tiny muted" title={T('Con su dado', 'With their own die')}>✍️</span>}
+              {a.manual && <span className="tiny muted" title={T('Con su dado', 'With their own die')}>✒️</span>}
               {a.natural === 20 && <span className="tiny">✨20</span>}
               {a.natural === 1 && <span className="tiny">💀1</span>}
               <b className={pass == null ? '' : pass ? 'good-text' : 'bad-text'}>{a.total}{pass == null ? '' : pass ? ' ✅' : ' ❌'}</b>
@@ -185,14 +185,14 @@ export function RollLog({ view }: { view: RoomView }) {
           return (
             <li key={l.id} title={l.detail}>
               <span className="tiny muted">{hour(l.at)}</span>
-              <span className="grow"><b>{l.who}</b> · {l.label}{l.dc ? ` (CD ${l.dc})` : ''}{dm && l.secret ? ' 🤫' : ''}{l.manual ? ' ✍️' : ''}</span>
+              <span className="grow"><b>{l.who}</b> · {l.label}{l.dc ? ` (CD ${l.dc})` : ''}{dm && l.secret ? ' 🙈' : ''}{l.manual ? ' ✒️' : ''}</span>
               <b className={pass == null ? '' : pass ? 'good-text' : 'bad-text'}>{l.total}</b>
             </li>
           );
         })}
       </ul>
       {!all && lines.length >= 15 && <button className="btn small" onClick={() => setAll(true)}>{T('Ver más', 'Show more')}</button>}
-      <p className="tiny muted">{dm ? T('🤫 = solo lo ves tú · ✍️ = con su dado', '🤫 = only you see it · ✍️ = with their own die') : T('Las tiradas que pide el DM, las suyas a la vista y las del combate. ✍️ = con su dado.', 'Rolls the DM asks for, the DM’s open rolls and combat rolls. ✍️ = with their own die.')}</p>
+      <p className="tiny muted">{dm ? T('🙈 = solo lo ves tú · ✒️ = con su dado', '🙈 = only you see it · ✒️ = with their own die') : T('Las tiradas que pide el DM, las suyas a la vista y las del combate. ✒️ = con su dado.', 'Rolls the DM asks for, the DM’s open rolls and combat rolls. ✒️ = with their own die.')}</p>
     </Section>
   );
 }
@@ -247,7 +247,7 @@ export function RollPrompt() {
           <label className="field">{adv || dis ? T(`Con tu dado: lo que cuenta del d20 (${adv ? 'el mayor de dos' : 'el menor de dos'})`, `With your die: the d20 that counts (${adv ? 'higher of two' : 'lower of two'})`) : T('Con tu dado: lo que ha salido en el d20', 'With your die: what the d20 shows')}
             <input type="number" inputMode="numeric" min={1} max={20} value={face} onChange={(e) => setFace(e.target.value)} placeholder="1–20" />
           </label>
-          <button className="btn full" disabled={!faceOk} onClick={() => submit(manualAsk(c, q.ask, n), true)}>✍️ {faceOk ? T(`Enviar ${n} ${sign(bonus)} = ${n + bonus}`, `Send ${n} ${sign(bonus)} = ${n + bonus}`) : T('Enviar mi tirada', 'Send my roll')}</button>
+          <button className="btn full" disabled={!faceOk} onClick={() => submit(manualAsk(c, q.ask, n), true)}>✒️ {faceOk ? T(`Enviar ${n} ${sign(bonus)} = ${n + bonus}`, `Send ${n} ${sign(bonus)} = ${n + bonus}`) : T('Enviar mi tirada', 'Send my roll')}</button>
         </div>
         <button className="link small" onClick={() => useRollLater.getState().add(q.id)}>{T('Más tarde (queda en «Partida»)', 'Later (it stays in “Game”)')}</button>
       </div>

@@ -18,10 +18,10 @@ const STATUS: Record<QuestStatus, () => string> = {
   failed: () => T('❌ Fallida', '❌ Failed'),
 };
 const ATTITUDE: Record<NpcAttitude, () => string> = {
-  friendly: () => T('🙂 Amistoso', '🙂 Friendly'),
-  neutral: () => T('😐 Neutral', '😐 Neutral'),
-  hostile: () => T('😠 Hostil', '😠 Hostile'),
-  unknown: () => T('❔ Sin saber', '❔ Unknown'),
+  friendly: () => T('💚 Amistoso', '💚 Friendly'),
+  neutral: () => T('😶 Neutral', '😶 Neutral'),
+  hostile: () => T('😡 Hostil', '😡 Hostile'),
+  unknown: () => T('🫥 Sin saber', '🫥 Unknown'),
 };
 const day = (ms: number) => new Date(ms).toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
 

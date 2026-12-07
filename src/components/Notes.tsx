@@ -440,7 +440,7 @@ function GrimEntry({ note, folders, flash }: { note: Note; folders: NoteFolder[]
       {note.image && <img className="note-img grim-img" src={note.image} alt={note.title} onClick={() => setBig(true)} />}
       {big && note.image && <ImageViewer note={note} onClose={() => setBig(false)} />}
       <div className="grim-entry-tools">
-        <button className="btn small" onClick={() => setEditing(!editing)}>{editing ? `✔ ${T('Listo', 'Done')}` : `✏️ ${T('Editar', 'Edit')}`}</button>
+        <button className="btn small" onClick={() => setEditing(!editing)}>{editing ? `✅ ${T('Listo', 'Done')}` : `✏️ ${T('Editar', 'Edit')}`}</button>
         <button className="btn small" aria-label={T('Copiar', 'Copy')} title={T('Copiar', 'Copy')} onClick={() => void navigator.clipboard?.writeText(`${note.title}\n\n${note.body}`)}>📋</button>
         <select className="note-move" value={note.folderId ?? ''} aria-label={T('Mover a otro capítulo', 'Move to another chapter')} onChange={(e) => updateNote(note.id, { folderId: e.target.value || null })}>
           <option value="">{T('Sin categoría', 'No category')}</option>

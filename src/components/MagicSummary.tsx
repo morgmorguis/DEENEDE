@@ -19,7 +19,7 @@ export function MagicSummary({ c, compact = false, slots: showSlots = true }: { 
   const head = ab ? (
     <>
       <span className="ms-ab">✨ {abilityName(ab)} <b>{abilityShort(ab)} {fmt(m!)}</b></span>
-      <span className="ms-num">🎯 {T('Ataque', 'Attack')} <b>{fmt(atk!)}</b></span>
+      <span className="ms-num">🎲 {T('Ataque', 'Attack')} <b>{fmt(atk!)}</b></span>
       <span className="ms-num">🛡️ {T('CD', 'DC')} <b>{dc}</b></span>
     </>
   ) : <span className="muted small">{T('Elige tu característica para lanzar conjuros en la hoja (Conjuros).', 'Pick your spellcasting ability on the sheet (Spells).')}</span>;

@@ -611,4 +611,33 @@ describe('mejoras de la sesión 6', () => {
     const lobo = s.room.encounter.order.find((c) => c.name.startsWith('Lobo terrible'))!;
     expect(lobo.notes).toBe('Caza en manada\n⚔️ Mordisco +5, 2d6+3\n⚔️ Garra +5, 1d8+3');
   });
+
+  it('el DM añade ataques a un enemigo en pleno combate: se guardan, los jugadores no los ven y el tipo de daño llega a la ficha', () => {
+    const s = setup();
+    s.run(s.dm, { t: 'start' });
+    s.run(s.dm, { t: 'add', combatants: [{ name: 'Orco', kind: 'monster', hpMax: 15, initiative: 5 }] });
+    const ids = Object.fromEntries(s.room.encounter.order.map((c) => [c.name, c.id]));
+    s.run(s.dm, { t: 'update', id: ids.Orco, patch: { attacks: [{ id: 'a1', name: 'Gran hacha', bonus: 5, damage: '1d12 + 3', type: 'cortante' }, { id: 'a2', name: '', bonus: null, damage: '' }] } });
+    expect(s.room.encounter.order.find((c) => c.id === ids.Orco)!.attacks).toEqual([{ id: 'a1', name: 'Gran hacha', bonus: 5, damage: '1d12+3', type: 'cortante' }]);
+    expect(viewFor(s.room, s.dm)!.encounter.order.find((c) => c.id === ids.Orco)!.attacks).toHaveLength(1);
+    expect(viewFor(s.room, s.p1)!.encounter.order.find((c) => c.id === ids.Orco)!.attacks).toBeUndefined();
+    expect(JSON.stringify(viewFor(s.room, s.p1))).not.toContain('Gran hacha');
+    s.run(s.p1, { t: 'setInitiative', id: ids.Thalia, value: 18 });
+    s.run(s.p2, { t: 'setInitiative', id: ids.Brakka, value: 12 });
+    s.run(s.dm, { t: 'begin' });
+    const r = s.run(s.dm, { t: 'act', actorId: ids.Orco, kind: 'hit', targetId: ids.Brakka, amount: 8, weapon: 'Gran hacha', damageType: 'cortante' });
+    expect(r.effects).toEqual([{ to: s.p2, ops: [{ op: 'damage', amount: 8, from: 'Orco', damageType: 'cortante' }] }]);
+    // Quitar todos los ataques
+    s.run(s.dm, { t: 'update', id: ids.Orco, patch: { attacks: [] } });
+    expect(s.room.encounter.order.find((c) => c.id === ids.Orco)!.attacks).toBeUndefined();
+  });
+
+  it('el DM gasta rasgos, conjuros u objetos de la ficha de un jugador (le llega a su app)', () => {
+    const s = setup();
+    const r = s.run(s.dm, { t: 'sheetUse', memberId: s.p1, use: { kind: 'spell', name: 'Bola de fuego', id: 's9', level: 3 } });
+    expect(r.effects).toEqual([{ to: s.p1, ops: [{ op: 'use', from: 'Marc', use: { kind: 'spell', name: 'Bola de fuego', id: 's9', level: 3 } }] }]);
+    expect(apply(s.room, s.p2, { t: 'sheetUse', memberId: s.p1, use: { kind: 'item', name: 'Poción' } }).error).toBe('not-allowed');
+    expect(apply(s.room, s.dm, { t: 'sheetUse', memberId: s.dm, use: { kind: 'item', name: 'Poción' } }).error).toBe('no-target');
+    expect(apply(s.room, s.dm, { t: 'sheetUse', memberId: s.p1, use: { kind: 'nada' as never, name: 'x' } }).error).toBe('no-target');
+  });
 });

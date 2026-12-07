@@ -7,6 +7,7 @@ import {
   effectName, effectNotes, resourceName,
 } from './srd';
 import { abilityScores } from './gear';
+import { rechargeOf } from './progression';
 import { L, T } from '../i18n';
 
 export type Command =
@@ -230,6 +231,12 @@ export function applyRest(input: Character, kind: 'short' | 'long', hitDice = 0)
       c.pactSlots.used = 0;
       lines.push(T('Recuperas tus espacios de Magia del pacto.', 'You regain your Pact Magic slots.'));
     }
+    for (const f of c.features) {
+      if (f.used && (f.recharge ?? rechargeOf(f.name)) === 'short') {
+        delete f.used;
+        lines.push(T(`Recuperas ${f.name}.`, `You regain ${f.name}.`));
+      }
+    }
   } else {
     lines.push(T('🌙 Descanso largo (8 horas).', '🌙 Long Rest (8 hours).'));
     c.effects = c.effects.filter((e) => e.roundsLeft === null && !e.concentration && e.presetId !== 'ayuda' && e.presetId !== 'armadura_mago');
@@ -245,6 +252,7 @@ export function applyRest(input: Character, kind: 'short' | 'long', hitDice = 0)
     c.slots.forEach((s) => (s.used = 0));
     if (c.pactSlots) c.pactSlots.used = 0;
     c.resources.forEach((r) => (r.used = 0));
+    c.features.forEach((f) => { delete f.used; });
     c.deathSaves = { success: 0, fail: 0 };
     c.stable = false;
     c.conditions = c.conditions.filter((x) => x !== 'inconsciente');

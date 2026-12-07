@@ -368,6 +368,7 @@ export function SheetTab() {
                   <b>{f.name || T('Nuevo rasgo', 'New feature')}{featureRecharge(c, f) && <span className="recharge-tag">{L(RECHARGE_LABEL[featureRecharge(c, f)!])}</span>}</b>
                   {f.text && <span className="p-feature-text">{f.text}</span>}
                 </button>
+                {f.used && <button className="p-used" title={T('Gastado hasta el próximo descanso. Toca para marcarlo como disponible.', 'Used until the next rest. Tap to mark it available.')} onClick={() => set((x) => { const y = x.features.find((z) => z.id === f.id); if (y) delete y.used; })}>✓ {T('gastado', 'used')} ↩</button>}
                 <button className="p-trash" aria-label={T(`Borrar ${f.name}`, `Delete ${f.name}`)} onClick={async () => { if (await confirmDelete(f.name || T('rasgo', 'feature'))) set((x) => { x.features = x.features.filter((y) => y.id !== f.id); }); }}>🗑</button>
                 </div>
               ))}

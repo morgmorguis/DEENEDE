@@ -96,6 +96,8 @@ export interface Feature {
   name: string;
   text: string;
   recharge?: Recharge;
+  /** Gastado (lo marca el DM o el jugador): vuelve con el descanso que toque */
+  used?: boolean;
 }
 
 export interface SlotState {

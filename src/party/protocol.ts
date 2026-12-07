@@ -128,7 +128,12 @@ export interface Combatant {
   reactionRound?: number;
   /** Lo que lleva encima (monedas y objetos): solo lo ve el DM; al terminar el combate pasa al botín */
   loot?: CarriedLoot;
+  /** Ataques y armas que el DM le pone (solo los ve el DM) */
+  attacks?: CombatAttack[];
 }
+
+/** Ataque o arma de un enemigo o aliado del DM: nombre, bonificador de ataque, daño y tipo de daño */
+export interface CombatAttack { id: string; name: string; bonus: number | null; damage: string; type?: string }
 
 /** Monedas y objetos que lleva un enemigo */
 export interface CarriedLoot { coins?: Partial<Coins5>; items?: ItemData[] }
@@ -449,8 +454,11 @@ export type GameMode = 'local' | 'cloud';
 export interface NetView {
   /** Dirección del PC en la Wi-Fi (http://IP:PUERTO), si está conectado a una red de casa */
   lan: string | null;
-  /** Partida en la nube: off (no hace falta) · connecting · on (el código ya sirve desde cualquier sitio) · unreachable */
-  cloud: 'off' | 'connecting' | 'on' | 'unreachable';
+  /**
+   * Partida en la nube: off (no hace falta) · connecting · on (el código ya sirve desde cualquier sitio) · unreachable ·
+   * asleep (en reposo: nadie ha entrado por la nube en un rato y el PC ha soltado el enlace para que no gaste; `wake` lo despierta)
+   */
+  cloud: 'off' | 'connecting' | 'on' | 'unreachable' | 'asleep';
 }
 
 // ---------- Mensajes ----------
@@ -471,6 +479,8 @@ export type Command =
     crit?: boolean;
     /** Es una reacción (fuera de su turno: ataque de oportunidad, Escudo…) */
     reaction?: boolean;
+    /** Tipo de daño (ids de DAMAGE_TYPES): la ficha del jugador aplica sus resistencias */
+    damageType?: string;
   }
   | { t: 'nextTurn' }
   | { t: 'undo' }
@@ -557,20 +567,42 @@ export type Command =
   | { t: 'shopSave'; shop: Shop }
   | { t: 'chronicleRemove'; id: string }
   /** Anula una entrega que aún no ha llegado */
-  | { t: 'giftCancel'; id: string };
+  | { t: 'giftCancel'; id: string }
+  /** El DM marca como usado (o devuelve) un rasgo, conjuro, objeto, recurso o espacio de la ficha de un jugador */
+  | { t: 'sheetUse'; memberId: string; use: SheetUse };
+
+/** Lo que el DM gasta de la ficha de un jugador desde el resumen del combate */
+export interface SheetUse {
+  kind: 'resource' | 'slot' | 'feature' | 'spell' | 'item';
+  /** Nombre (para buscarlo si el id no está) y lo que se enseña en el aviso */
+  name: string;
+  /** Id del rasgo, conjuro, objeto o consumible en la ficha */
+  id?: string;
+  /** Nivel del espacio (o del conjuro) */
+  level?: number;
+  /** Devolverlo (deshacer un toque por error) */
+  undo?: boolean;
+}
 
 export type ClientMessage =
   | { t: 'hello'; code: string; name: string; token?: string; dmKey?: string; viewer?: boolean }
-  | { t: 'cmd'; cmd: Command };
+  | { t: 'cmd'; cmd: Command }
+  /** Resumen del combate con la IA local del PC del DM (Ollama). `check`: solo pregunta si está disponible */
+  | { t: 'story'; id: string; check?: boolean; lang?: 'es' | 'en'; transcript?: string; place?: string; context?: string }
+  /** DM del PC: despierta la partida en la nube que estaba en reposo (`NetView.cloud` 'asleep') */
+  | { t: 'wake' };
 
 /** Lo que el servidor pide aplicar en la ficha del jugador (daño con sus resistencias, curación o restaurar al deshacer) */
 export type SheetOp =
-  | { op: 'damage'; amount: number; from: string }
+  | { op: 'damage'; amount: number; from: string; damageType?: string }
   | { op: 'heal'; amount: number; from: string }
-  | { op: 'setHp'; hp: number; temp: number };
+  | { op: 'setHp'; hp: number; temp: number }
+  | { op: 'use'; use: SheetUse; from: string };
 
 export type ServerMessage =
   | { t: 'welcome'; id: string; token: string; role: Role }
   | { t: 'state'; view: RoomView }
   | { t: 'sheet'; ops: SheetOp[] }
-  | { t: 'error'; message: string };
+  | { t: 'error'; message: string }
+  /** Respuesta a `story`: `ok` con el texto (o, si era `check`, que la IA local está lista) o el motivo del fallo */
+  | { t: 'story'; id: string; ok: boolean; text?: string; error?: 'no-local-ai' | 'busy' | 'failed' | 'not-dm' };

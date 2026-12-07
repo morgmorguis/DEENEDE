@@ -3,6 +3,27 @@
 Todos los cambios de la app, del más reciente al más antiguo. Las versiones siguen el orden en que se
 publicaron los APK en GitHub Actions.
 
+## 0.34.0 · 7 dic 2026 — Herramientas de combate del DM, resumen con la IA del PC y nube en reposo
+
+**Combate (DM)**
+- **Ataques de enemigos y aliados**: cada criatura del combate tiene su lista de ataques (los del bestiario, los de sus cajas de ataque y los que añadas). Al «Atacar» eliges cuál y su **tipo de daño** llega a la ficha del jugador, que aplica sola sus resistencias.
+- **Ficha rápida de cada combatiente**: toca su icono para ver lo que tiene y **gastar** rasgos, conjuros (gastan espacio), objetos y recursos. En el móvil del jugador se marca como gastado y vuelve con el descanso que toque.
+- **Explicación de los estados**: toca un estado (envenenado, ileso, herido, ensangrentado, derrotado…) para ver qué significa, también en la vista para la tele.
+
+**Resumen del combate (📖)**
+- Antes de escribirlo pregunta **dónde** fue y el **ambiente**, y la historia ya no lleva números: cuenta la fuerza de cada golpe, los críticos y quién cae.
+- **Gratis con la IA del PC del DM**: si el servidor de Windows tiene IA Local (Qwen), escribe el relato él mismo, sin gastar tu clave de Claude. Funciona en casa y en la nube. Claude y «sin IA» siguen disponibles.
+
+**Jugador**
+- Los rasgos que se gastan muestran **«Gastado»**: tócalo para marcarlo otra vez como disponible. Se recuperan solos con el descanso.
+
+**Partida en la nube**
+- **Nube en reposo para no gastar**: si en 30 minutos nadie está conectado por la nube, el servidor del PC la desconecta. En el panel del DM sale «🌙 en reposo» y el botón **⚡ Despertar la partida en la nube**; también se despierta al crear partida, código o sesión nueva.
+- Si tu app ya estaba en la partida y no la encuentra (PC apagado o en reposo), **ya no te saca**: lo vuelve a intentar cada minuto y entras sola cuando el DM la despierta.
+
+**Iconos**
+- Todos los emojis de la app se dibujan con la letra pixelada de Di en Di.
+
 ## 0.33.0 · 6 dic 2026 — Combate en su pestaña, varios objetivos, estados con explicación y kill count del grupo
 
 **Combate compartido (jugador)**

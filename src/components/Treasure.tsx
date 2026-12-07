@@ -415,7 +415,7 @@ function GiftRow({ g, dm, me }: { g: Gift; dm: boolean; me?: string }) {
         {g.coins && hasCoins(g.coins) && <li>💰 {coinsText(g.coins)}</li>}
         {!!g.charge && <li>💸 {T(`Cobra ${valueText(g.charge)}`, `Charges ${valueText(g.charge)}`)}</li>}
         {(g.items ?? []).map((i, k) => <li key={k}><span className="item-dot" style={{ background: RARITY[i.rarity].color }} aria-hidden /> {itemLine(i)} <small className="muted">· {L(RARITY[i.rarity].name)} · {valueText(i.value)}</small></li>)}
-        {g.note && <li className="muted">{g.shop ? T(`🏪 Compra en ${g.note}`, `🏪 Bought at ${g.note}`) : `✉️ ${g.note}`}</li>}
+        {g.note && <li className="muted">{g.shop ? T(`⛺ Compra en ${g.note}`, `⛺ Bought at ${g.note}`) : `✉️ ${g.note}`}</li>}
       </ul>
     </li>
   );

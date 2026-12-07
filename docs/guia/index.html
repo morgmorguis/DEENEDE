@@ -130,7 +130,7 @@ th { font: 700 15px var(--f-head); color: var(--gold); }
   <div class="cover-inner">
     <img class="cover-icon" src="img/icono.png" alt="Icono de Di en Di: un d20 carmesí sobre un escudo con dos espadas, bajo la luna roja" width="120" height="120">
     <div>
-      <p class="eyebrow">MANUAL DEL AVENTURERO · v0.33.0</p>
+      <p class="eyebrow">MANUAL DEL AVENTURERO · v0.34.0</p>
       <h1>Guía de Di en Di</h1>
       <p class="lede">Todo lo que hace la app compañera para D&amp;D 2024: la hoja de personaje viva, el combate, el diario y la partida compartida con tu DM. Cada capítulo explica qué hace cada pantalla y cómo usarla.</p>
       <ul class="cover-facts">
@@ -444,7 +444,7 @@ th { font: 700 15px var(--f-head); color: var(--gold); }
         <li>En la pestaña Partida pulsa <b>🎲 Crear partida</b> y elige dónde jugáis:
           <ul>
             <li><b>🏠 En casa</b>: todos en la misma Wi-Fi que el PC. No hace falta Internet. El código tiene <b>8 letras</b> porque lleva dentro la dirección del PC; la app la encuentra sola.</li>
-            <li><b>🌍 En la nube</b>: cada uno desde donde quiera, con Internet. El código tiene <b>6 letras</b>. El PC se conecta solo con la nube (la partida sigue en tu PC; la nube solo es la puerta). No hay que copiar claves ni direcciones.</li>
+            <li><b>🌍 En la nube</b>: cada uno desde donde quiera, con Internet. El código tiene <b>6 letras</b>. El PC se conecta solo con la nube (la partida sigue en tu PC; la nube solo es la puerta). No hay que copiar claves ni direcciones. Para no gastar, si en <b>30 minutos</b> nadie está conectado por la nube, la partida queda <b>🌙 en reposo</b> y nadie puede entrar: pulsa <b>⚡ Despertar la partida en la nube</b> en tu pantalla (también se despierta al crear partida, código o sesión nueva). Los jugadores que ya estaban vuelven a entrar solos.</li>
           </ul></li>
         <li>Sale el <b>código</b> en grande: dáselo a los jugadores. Puedes <b>🔁 cambiar el código</b> o <b>🔒 cerrar la partida</b> al terminar: al cerrarla <b>salen todos los jugadores</b>, cada uno con su ficha guardada en su dispositivo, y en el PC queda una copia de todas en la carpeta <code>di-en-di-fichas</code>. La próxima sesión vuelves a crearla (en casa o en la nube) y todo lo preparado sigue ahí.</li>
       </ol>
@@ -488,6 +488,9 @@ th { font: 700 15px var(--f-head); color: var(--gold); }
         <li><b>Ficha del jugador:</b> toca su cara (en Partida, o 📜 en Grupo) para ver su ficha tal como entró en su último combate; se sube sola al empezar cada combate.</li>
         <li><b>Vida de los compañeros:</b> por defecto cada jugador solo ve su propia vida; de los demás ve su estado (herido, ensangrentado…). Marca <b>❤️ Los jugadores ven la vida de sus compañeros</b> en la sección Party para mostrarla.</li>
         <li><b>Personajes</b> (pestaña propia en modo DM): aliados y enemigos de la campaña con nivel o VD, vida, CA, iniciativa, <b>ataques</b> (una caja por ataque: <b>＋ Añadir ataque</b> o Intro para otra, ✕ para quitarla), <b>equipo</b>, color y notas, listos para meterlos en el combate; en el combate cada ataque sale en su línea de las notas. Al crearlos desde el bestiario puedes ajustar su <b>potencia</b> (Débil, Normal, Fuerte o Élite) y cambiar lo que quieras.</li>
+        <li><b>Ataques de cada criatura</b>: los del bestiario, los de sus cajas de ataque y los que añadas en el combate. Al <b>Atacar</b> eliges cuál, y su <b>tipo de daño</b> llega a la ficha del jugador, que aplica sola sus resistencias.</li>
+        <li><b>Ficha rápida</b>: toca el icono de un combatiente para ver lo que tiene y <b>gastar</b> rasgos, conjuros (gastan espacio), objetos y recursos. Si es un jugador, en su móvil se marca como <b>Gastado</b> y vuelve con el descanso que toque.</li>
+        <li><b>Estados explicados</b>: toca cualquier estado (envenenado, herido, ensangrentado…) para ver qué significa.</li>
         <li><b>Condiciones con duración</b> por criatura, que bajan solas al acabar su turno; <b>contadores</b> como acciones legendarias (vuelven en su turno) y resistencias legendarias.</li>
         <li><b>Dificultad del encuentro</b> con el presupuesto de PX de 2024, y quién se está concentrando o haciendo salvaciones contra la muerte.</li>
       </ul>
@@ -502,7 +505,7 @@ th { font: 700 15px var(--f-head); color: var(--gold); }
       <figure><img class="shot" src="img/50-encuentros.jpg" alt="Encuentros preparados: Emboscada en el puente con 2 goblins y un jefe oculto, y Copia de la campaña" width="1200" height="656" loading="lazy"></figure>
 
       <h3 id="partida-resumen">Registro y resumen narrativo</h3>
-      <p>Todo lo que pasa queda en el <b>registro del combate</b>: quién ataca a quién, con qué arma o conjuro, la tirada, los fallos, los críticos, las reacciones, las curas y quién cae. Al acabar, <b>📖 Resumen</b> lo convierte en un relato en pasado («Brakka golpeó con fuerza al goblin y lo derrotó; intentaron alcanzarle, pero falló…»): <b>Sin IA</b> funciona siempre y <b>Con IA (Claude)</b> lo cuenta como un narrador si pusiste tu clave en Ajustes. Se puede retocar antes de guardarlo.</p>
+      <p>Todo lo que pasa queda en el <b>registro del combate</b>: quién ataca a quién, con qué arma o conjuro, la tirada, los fallos, los críticos, las reacciones, las curas y quién cae. Al acabar, <b>📖 Resumen</b> lo convierte en un relato en pasado («Brakka golpeó con fuerza al goblin y lo derrotó; intentaron alcanzarle, pero falló…»): Antes pregunta <b>dónde</b> fue y el <b>ambiente</b>, y el relato no lleva números. <b>Con la IA del PC</b> lo escribe gratis el servidor de Windows del DM si tiene IA Local (funciona en casa y en la nube); <b>Con IA (Claude)</b> lo cuenta con tu clave de Ajustes, y <b>Sin IA</b> funciona siempre. Se puede retocar antes de guardarlo.</p>
       <p>El DM lo <b>comparte con los jugadores</b>: a cada uno se le guarda en su grimorio, en <b>🤝 Compartido conmigo</b>, donde también quedan las <b>imágenes</b> que comparta el DM. Los jugadores pueden guardarlo en su diario con 📜 Guardar.</p>
       <p><b>✉️ Notas para los jugadores</b> (Partida, DM): escribe una carta, una pista o un secreto y mándalo a <b>todo el grupo</b> o <b>solo a</b> los jugadores que elijas. Llega a su grimorio marcado «solo para ti» o «para el grupo», también a quien no esté conectado en ese momento cuando vuelva. Las privadas no salen en el registro. En <b>Enviadas</b> ves a quién fue cada una y puedes quitarla.</p>
       <figure><img class="shot" src="img/51-resumen.jpg" alt="Resumen narrativo del combate sin IA, con el botón Compartir con los jugadores" width="1200" height="806" loading="lazy"></figure>
@@ -643,7 +646,7 @@ th { font: 700 15px var(--f-head); color: var(--gold); }
       <h3>Mi conjuro no aparece en las sugerencias</h3>
       <p>La app tiene los conjuros más habituales del SRD 5.2. Escríbelo a mano y añade en notas lo que hace: al mantenerlo pulsado verás tus notas y sus límites.</p>
       <h3>Los jugadores no pueden conectar</h3>
-      <p>Comprueba que la ventana del servidor sigue abierta. En una partida <b>en casa</b>, que el jugador está en la misma Wi-Fi que el PC (no con los datos del móvil) y usa la app, no la web; si aun así no entra, permite «Di en Di - Servidor» en las redes privadas del Firewall de Windows. En una partida <b>en la nube</b>, que el PC del DM tiene Internet (la pantalla del DM lo dice).</p>
+      <p>Comprueba que la ventana del servidor sigue abierta. En una partida <b>en casa</b>, que el jugador está en la misma Wi-Fi que el PC (no con los datos del móvil) y usa la app, no la web; si aun así no entra, permite «Di en Di - Servidor» en las redes privadas del Firewall de Windows. En una partida <b>en la nube</b>, que el PC del DM tiene Internet (la pantalla del DM lo dice) y que no está <b>🌙 en reposo</b>: si lo está, pulsa <b>⚡ Despertar la partida en la nube</b>.</p>
     </section>
   </main>
 </div>

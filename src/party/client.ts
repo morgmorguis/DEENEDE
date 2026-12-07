@@ -18,7 +18,8 @@ import { hitDiceText } from '../rules/multiclass';
 import { uid } from '../rules/factory';
 import { backupFileName, buildBackup, parseBackup, saveBackupFile } from '../backup';
 import { armorClass, maxHp, passivePerception, speed } from '../rules/calc';
-import { classById, conditionName } from '../rules/srd';
+import { DAMAGE_TYPES, classById, conditionName } from '../rules/srd';
+import { applyDmUse } from '../rules/dmUse';
 import { L, T } from '../i18n';
 
 export interface PartyConn {
@@ -82,7 +83,8 @@ export function httpBase(input?: string): string {
 }
 
 export const ERRORS: Record<string, [string, string]> = {
-  'bad-code': ['El código de la partida no es correcto (el DM puede haberlo cambiado: pídele el nuevo).', 'The game code is wrong (the DM may have changed it: ask for the new one).'],
+  'bad-code': ['El código de la partida no es correcto (el DM puede haberlo cambiado: pídele el nuevo). Si es una partida en la nube, puede que esté en reposo: pide al DM que la despierte desde su PC.', 'The game code is wrong (the DM may have changed it: ask for the new one). If it’s a cloud game, it may be asleep: ask the DM to wake it from their PC.'],
+  'pc-asleep': ['No encuentro la partida ahora mismo: el PC del DM puede estar apagado o la partida en la nube en reposo (el DM la despierta desde su PC). Lo vuelvo a intentar cada minuto.', 'Can’t find the game right now: the DM’s PC may be off or the cloud game asleep (the DM wakes it from their PC). I’ll try again every minute.'],
   'no-server': ['No consigo llegar a la nube. Revisa tu conexión a Internet y vuelve a probar.', 'Can’t reach the cloud. Check your Internet connection and try again.'],
   'lan-unreachable': ['No encuentro la partida. Es una partida «en casa»: conéctate a la misma Wi-Fi que el PC del DM y comprueba que su servidor sigue abierto.', 'Can’t find the game. It’s a “at home” game: join the same Wi-Fi as the DM’s PC and check their server is still open.'],
   'lan-web': ['Es una partida «en casa»: únete desde la app de Di en Di (Android o Windows) conectado a la misma Wi-Fi que el PC del DM.', 'It’s an “at home” game: join from the Di en Di app (Android or Windows) on the same Wi-Fi as the DM’s PC.'],
@@ -205,6 +207,29 @@ export function summaryOf(c: Character): PcSummary {
 }
 
 let ws: WebSocket | null = null;
+/** Peticiones de resumen a la IA local del PC del DM que esperan respuesta */
+const storyWaiters = new Map<string, (r: Extract<ServerMessage, { t: 'story' }>) => void>();
+
+/**
+ * Pide al servidor del PC del DM (por la conexión de la partida) que escriba el resumen con su IA local (Qwen libre en
+ * Ollama). Con `check` solo pregunta si está lista. Si no contesta a tiempo (la nube sin el PC, otra versión…), no hay.
+ */
+export function askLocalStory(req: { check?: boolean; lang?: 'es' | 'en'; transcript?: string; place?: string; context?: string }): Promise<Extract<ServerMessage, { t: 'story' }>> {
+  const id = Math.random().toString(36).slice(2, 12);
+  return new Promise((resolve) => {
+    const fail = { t: 'story' as const, id, ok: false, error: 'no-local-ai' as const };
+    if (ws?.readyState !== WebSocket.OPEN) { resolve(fail); return; }
+    const timer = window.setTimeout(() => { storyWaiters.delete(id); resolve(req.check ? fail : { ...fail, error: 'failed' }); }, req.check ? 6000 : 9 * 60_000);
+    storyWaiters.set(id, (r) => { clearTimeout(timer); resolve(r); });
+    ws.send(JSON.stringify({ t: 'story', id, ...req } satisfies ClientMessage));
+  });
+}
+/** DM en el servidor de su PC: despierta la partida en la nube que estaba en reposo */
+export function wakeCloud(): boolean {
+  if (ws?.readyState !== WebSocket.OPEN) return false;
+  ws.send(JSON.stringify({ t: 'wake' } satisfies ClientMessage));
+  return true;
+}
 let retryTimer: number | null = null;
 let attempts = 0;
 let unsubSheet: (() => void) | null = null;
@@ -216,6 +241,13 @@ const COMBAT_SHEET_KEY = 'di-en-di-ficha-combate';
 let combatSheetFor = (() => { try { return localStorage.getItem(COMBAT_SHEET_KEY) ?? ''; } catch { return ''; } })();
 /** La conexión en curso la ha pedido el usuario (no es una reconexión automática) */
 let freshJoin = false;
+/**
+ * Reconexión a una partida de la nube que ya no aparece (PC del DM apagado o en reposo): intentos lentos hechos y si el
+ * próximo debe esperar el minuto. Cada intento enciende el servidor de la nube, así que van despacio y con tope.
+ */
+let missingTries = 0;
+let missingWait = false;
+const MISSING_MAX = 20;
 /** Tiradas secretas ya respondidas desde este dispositivo */
 const secretAnswered = new Set<string>();
 /** Entregas ya sumadas en esta sesión (por si llega otro estado antes de confirmar) */
@@ -348,7 +380,7 @@ export const useParty = create<PartyState>((set, get) => {
       for (const g of fresh) { applying.add(g.id); const r = receiveGift(next, g); next = r.char; placed.push(...r.lines); wear.push(...r.wear); }
       st.replace(next);
       // Lo que te dan queda apuntado en «Compartido conmigo»
-      addSharedNotes(c.id, fresh.map((g) => ({ id: uid(), createdAt: g.at, title: `${g.shop ? '🏪' : g.inspiration && !g.items?.length && !g.coins ? '✨' : '🎁'} ${g.shop ? T(`Compra en ${g.note ?? 'la tienda'}`, `Bought at ${g.note ?? 'the shop'}`) : g.fromName ? T(`De ${g.fromName}`, `From ${g.fromName}`) : T('Del DM', 'From the DM')}: ${[g.inspiration ? T('Inspiración heroica', 'Heroic Inspiration') : '', g.coins ? coinsText(g.coins) : '', ...(g.items ?? []).map(itemLine), g.charge ? `💸 −${valueText(g.charge)}` : ''].filter(Boolean).join(', ').slice(0, 90)}`, body: giftLines(g).join('\n'), kind: 'note' as const, ref: `gift:${g.id}`, sharedTo: 'me' as const })));
+      addSharedNotes(c.id, fresh.map((g) => ({ id: uid(), createdAt: g.at, title: `${g.shop ? '⛺' : g.inspiration && !g.items?.length && !g.coins ? '✨' : '🎁'} ${g.shop ? T(`Compra en ${g.note ?? 'la tienda'}`, `Bought at ${g.note ?? 'the shop'}`) : g.fromName ? T(`De ${g.fromName}`, `From ${g.fromName}`) : T('Del DM', 'From the DM')}: ${[g.inspiration ? T('Inspiración heroica', 'Heroic Inspiration') : '', g.coins ? coinsText(g.coins) : '', ...(g.items ?? []).map(itemLine), g.charge ? `💸 −${valueText(g.charge)}` : ''].filter(Boolean).join(', ').slice(0, 90)}`, body: giftLines(g).join('\n'), kind: 'note' as const, ref: `gift:${g.id}`, sharedTo: 'me' as const })));
       const who = [...new Set(fresh.map((g) => g.fromName ?? 'DM'))].join(', ');
       const dmOnly = fresh.every((g) => !g.fromName);
       if (st.activeId === c.id) st.pushLog({ role: 'app', text: dmOnly ? T('🎁 Entrega del DM', '🎁 Gift from the DM') : T(`🎁 Te dan: ${who}`, `🎁 Given by: ${who}`), details: fresh.flatMap((g) => giftLines(g)) });
@@ -359,7 +391,7 @@ export const useParty = create<PartyState>((set, get) => {
       });
       const onlyInsp = fresh.every((g) => g.inspiration && !g.items?.length && !g.coins && !g.charge);
       const shopping = fresh.every((g) => g.shop);
-      st.showToast(onlyInsp ? T('✨ El DM te da Inspiración heroica', '✨ The DM gives you Heroic Inspiration') : shopping ? T('🏪 Tu compra ha llegado', '🏪 Your purchase arrived') : dmOnly ? (fresh.every((g) => !g.items?.length && !g.coins) ? T('💸 El DM te cobra', '💸 The DM charges you') : T(`🎁 El DM te da algo${c.id !== st.activeId ? ` (${c.name})` : ''}`, `🎁 The DM gives you something${c.id !== st.activeId ? ` (${c.name})` : ''}`)) : T(`🎁 ${who} te da algo`, `🎁 ${who} gives you something`), [...fresh.flatMap((g) => giftLines({ ...g, charge: undefined })), ...placed], actions);
+      st.showToast(onlyInsp ? T('✨ El DM te da Inspiración heroica', '✨ The DM gives you Heroic Inspiration') : shopping ? T('⛺ Tu compra ha llegado', '⛺ Your purchase arrived') : dmOnly ? (fresh.every((g) => !g.items?.length && !g.coins) ? T('💸 El DM te cobra', '💸 The DM charges you') : T(`🎁 El DM te da algo${c.id !== st.activeId ? ` (${c.name})` : ''}`, `🎁 The DM gives you something${c.id !== st.activeId ? ` (${c.name})` : ''}`)) : T(`🎁 ${who} te da algo`, `🎁 ${who} gives you something`), [...fresh.flatMap((g) => giftLines({ ...g, charge: undefined })), ...placed], actions);
     }
     const ack = pending.filter((g) => seen.has(g.id) || applying.has(g.id)).map((g) => g.id);
     if (ack.length) out({ t: 'cmd', cmd: { t: 'giftAck', ids: ack } });
@@ -416,7 +448,18 @@ export const useParty = create<PartyState>((set, get) => {
     if (!c) return;
     if (st.activeId !== c.id) st.setActive(c.id);
     for (const op of msg.ops) {
-      if (op.op === 'damage') st.runCommands(T(`${op.from} me hace ${op.amount} de daño`, `${op.from} deals ${op.amount} damage to me`), [{ type: 'damage', amount: op.amount, damageType: null, critical: false }]);
+      if (op.op === 'damage') {
+        const dt = DAMAGE_TYPES.find((d) => d.id === op.damageType)?.id ?? null;
+        st.runCommands(T(`${op.from} me hace ${op.amount} de daño`, `${op.from} deals ${op.amount} damage to me`), [{ type: 'damage', amount: op.amount, damageType: dt, critical: false }]);
+      }
+      if (op.op === 'use') {
+        const cur = useStore.getState().characters.find((x) => x.id === c.id);
+        const res = cur ? applyDmUse(cur, op.use) : null;
+        if (res) {
+          st.update((x) => { x.features = res.c.features; x.spells = res.c.spells; x.slots = res.c.slots; x.pactSlots = res.c.pactSlots; x.resources = res.c.resources; x.items = res.c.items; x.consumables = res.c.consumables; });
+          st.showToast(op.use.undo ? T('↩️ El DM te devuelve algo', '↩️ The DM gives something back') : T('🎲 El DM marca algo como gastado', '🎲 The DM marks something as used'), [`${op.from} ${res.text}`]);
+        }
+      }
       if (op.op === 'heal') st.runCommands(T(`${op.from} me cura ${op.amount}`, `${op.from} heals me ${op.amount}`), [{ type: 'heal', amount: op.amount }]);
       if (op.op === 'setHp') {
         st.update((x) => { x.hp.current = Math.max(0, Math.min(maxHp(x), op.hp)); x.hp.temp = Math.max(0, op.temp); if (x.hp.current > 0) { x.dead = false; x.conditions = x.conditions.filter((k) => k !== 'inconsciente'); } });
@@ -447,6 +490,7 @@ export const useParty = create<PartyState>((set, get) => {
         rememberServer(next.url);
         set({ conn: next, role: msg.role, status: 'online', error: null, ...(freshJoin ? { joinedAt: Date.now() } : {}) });
         freshJoin = false;
+        missingTries = 0;
         lastSummary = '';
         pushSummary(true);
         unsubSheet?.();
@@ -465,7 +509,19 @@ export const useParty = create<PartyState>((set, get) => {
         reconcileSecretRolls(msg.view);
       } else if (msg.t === 'sheet') {
         applySheet(msg);
+      } else if (msg.t === 'story') {
+        storyWaiters.get(msg.id)?.(msg);
+        storyWaiters.delete(msg.id);
       } else if (msg.t === 'error') {
+        // Ya era de una partida de la nube (tiene token) y ahora no aparece: el PC del DM puede estar apagado o la partida en
+        // reposo. En vez de salir (y entrar luego como alguien nuevo) se reintenta cada minuto un rato.
+        if (msg.message === 'bad-code' && conn.token && !freshJoin && /^https:/i.test(conn.url) && missingTries < MISSING_MAX) {
+          missingTries += 1;
+          missingWait = true;
+          set({ error: errorText('pc-asleep') });
+          sock.close();
+          return;
+        }
         // Estaba dentro y el DM ha cerrado la partida (no es que intente entrar en una cerrada)
         const kicked = msg.message === 'game-closed' && get().status === 'online';
         set({ error: kicked ? T('El DM ha cerrado la partida. Tu ficha está guardada en este dispositivo. Cuando vuelva a crearla, pídele el código nuevo.', 'The DM closed the game. Your sheet is saved on this device. When they create it again, ask for the new code.') : errorText(msg.message) });
@@ -480,10 +536,12 @@ export const useParty = create<PartyState>((set, get) => {
       if (ws !== sock) return;
       ws = null;
       if (!get().conn) return;
-      // Reintento con espera creciente (2, 4, 8… hasta 30 s)
+      // Reintento con espera creciente (2, 4, 8… hasta 30 s); si la partida no aparecía, al cabo de un minuto
       attempts += 1;
       set({ status: 'retrying' });
-      retryTimer = window.setTimeout(open, Math.min(30000, 1000 * 2 ** Math.min(attempts, 5)));
+      const wait = missingWait ? 60000 : Math.min(30000, 1000 * 2 ** Math.min(attempts, 5));
+      missingWait = false;
+      retryTimer = window.setTimeout(open, wait);
     };
     sock.onerror = () => {
       if (attempts === 0) set({ error: T('No se puede conectar con el servidor. Revisa la dirección y que el servidor esté abierto en el PC.', 'Can’t reach the server. Check the address and that the server is running on the PC.') });
@@ -501,6 +559,7 @@ export const useParty = create<PartyState>((set, get) => {
       get().leave();
       saveConn(c);
       attempts = 0;
+      missingTries = 0;
       freshJoin = true;
       set({ conn: c, error: null, view: null, role: null, status: 'connecting' });
       // Una dirección corta (p. ej. https://di-en-di.web.app) dice cuál es el servidor de verdad

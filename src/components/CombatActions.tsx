@@ -13,7 +13,8 @@ import { findSpell, spellDice, spellRolls } from '../rules/spells';
 import { Modal, critDice } from './common';
 import { MagicSummary } from './MagicSummary';
 import { L, T, type Tr } from '../i18n';
-import { MONSTERS } from '../party/monsters';
+import { attackText, combatAttacks } from '../party/combatAttacks';
+import { DAMAGE_TYPES } from '../rules/srd';
 
 const r = (es: string, en: string): Tr => ({ es, en });
 
@@ -111,11 +112,17 @@ function ActionFlow({ view, actor, action, reaction, onClose }: { view: RoomView
   const spells = isPc ? c.spells.filter((s) => s.name && (s.level === 0 || s.prepared || s.alwaysPrepared)) : [];
   const spellMod = isPc && c.spellAbility ? abilityMods(c)[c.spellAbility] : 0;
   const [wi, setWi] = useState(0);
-  // Monstruos del bestiario: su ataque habitual ya viene puesto (el DM lo puede cambiar)
-  const mAtk = !isPc && action.flow === 'attack' ? MONSTERS.find((m) => m.id === actor.monster)?.atk : undefined;
-  const [wName, setWName] = useState(mAtk ? L(mAtk[0]) : '');
-  const [bonus, setBonus] = useState(mAtk ? String(mAtk[1]) : '');
-  const [dice, setDice] = useState(mAtk ? mAtk[2] : '');
+  // Enemigos y aliados del DM: sus ataques (los añadidos, los de su ficha y el del bestiario); el primero ya viene puesto
+  const npcAttacks = useMemo(() => (!isPc && action.flow === 'attack' ? combatAttacks(actor) : []), [isPc, action.flow, actor]);
+  const mAtk = npcAttacks[0];
+  const [wName, setWName] = useState(mAtk?.name ?? '');
+  const [bonus, setBonus] = useState(mAtk?.bonus != null ? String(mAtk.bonus) : '');
+  const [dice, setDice] = useState(mAtk?.damage ?? '');
+  const [dtype, setDtype] = useState(mAtk?.type ?? '');
+  const pickAttack = (id: string) => {
+    const a = npcAttacks.find((x) => x.id === id);
+    setWName(a?.name ?? ''); setBonus(a?.bonus != null ? String(a.bonus) : ''); setDice(a?.damage ?? ''); setDtype(a?.type ?? '');
+  };
   const [spell, setSpell] = useState('');
   const [slot, setSlot] = useState(1);
   const [spellExpr, setSpellExpr] = useState('');
@@ -185,6 +192,8 @@ function ActionFlow({ view, actor, action, reaction, onClose }: { view: RoomView
     const s = c.spells.find((x) => x.name === spell);
     if (s && s.level > 0) st.runCommands(null, [{ type: 'useSlot', level: Math.max(s.level, slot) }], [], true);
   };
+  // Tipo de daño del golpe: la ficha del jugador que lo recibe aplica sus resistencias
+  const damageType = flow === 'attack' ? (isPc ? w?.type : dtype) || undefined : undefined;
   const base = { action: action.id, reaction, ...(weaponLabel ? { weapon: weaponLabel } : {}), ...(spell ? { spell } : {}) };
   const note = text.trim();
   const sendAct = (kind: ActKind, targetId?: string, amt?: number, extra: Record<string, unknown> = {}) =>
@@ -197,7 +206,7 @@ function ActionFlow({ view, actor, action, reaction, onClose }: { view: RoomView
       const p = perOf(t);
       if (p.res === 'miss') { sendAct('miss', t); return; }
       const half = p.res === 'half' ? T('salvó: mitad de daño', 'saved: half damage') : '';
-      sendAct('hit', t, amountFor(t) ?? 0, { crit, ...(half ? { text: [note, half].filter(Boolean).join(' · ') } : {}) });
+      sendAct('hit', t, amountFor(t) ?? 0, { crit, ...(damageType ? { damageType } : {}), ...(half ? { text: [note, half].filter(Boolean).join(' · ') } : {}) });
     });
     else if (outcome === 'heal') targets.forEach((t) => sendAct('heal', t, amountFor(t) ?? 0));
     else (targets.length ? targets : [undefined]).forEach((t) => sendAct('other', t));
@@ -227,11 +236,27 @@ function ActionFlow({ view, actor, action, reaction, onClose }: { view: RoomView
           </select>
         </label>
       ) : (
-        <div className="grid3">
-          <label className="field">{T('Ataque', 'Attack')}<input value={wName} placeholder={T('Garras, cimitarra…', 'Claws, scimitar…')} onChange={(e) => setWName(e.target.value)} /></label>
-          <label className="field">{T('Bonif.', 'Bonus')}<input type="number" value={bonus} placeholder="+4" onChange={(e) => setBonus(e.target.value)} /></label>
-          <label className="field">{T('Daño', 'Damage')}<input value={dice} placeholder="1d6+2" onChange={(e) => setDice(e.target.value)} /></label>
-        </div>
+        <>
+          {npcAttacks.length > 1 && (
+            <label className="field">{T('Con', 'With')}
+              <select value={npcAttacks.find((a) => a.name === wName)?.id ?? ''} onChange={(e) => pickAttack(e.target.value)}>
+                {npcAttacks.map((a) => <option key={a.id} value={a.id}>{attackText(a)}</option>)}
+                <option value="">{T('Otro (escríbelo)', 'Other (type it)')}</option>
+              </select>
+            </label>
+          )}
+          <div className="grid3">
+            <label className="field">{T('Ataque', 'Attack')}<input value={wName} placeholder={T('Garras, cimitarra…', 'Claws, scimitar…')} onChange={(e) => setWName(e.target.value)} /></label>
+            <label className="field">{T('Bonif.', 'Bonus')}<input type="number" value={bonus} placeholder="+4" onChange={(e) => setBonus(e.target.value)} /></label>
+            <label className="field">{T('Daño', 'Damage')}<input value={dice} placeholder="1d6+2" onChange={(e) => setDice(e.target.value)} /></label>
+          </div>
+          <label className="field">{T('Tipo de daño', 'Damage type')}
+            <select value={dtype} onChange={(e) => setDtype(e.target.value)}>
+              <option value="">—</option>
+              {DAMAGE_TYPES.map((d) => <option key={d.id} value={d.id}>{L(d.name)}</option>)}
+            </select>
+          </label>
+        </>
       ))}
 
       {flow === 'magic' && (
@@ -254,7 +279,7 @@ function ActionFlow({ view, actor, action, reaction, onClose }: { view: RoomView
           )}
         </div>
       )}
-      {info && <p className="small muted spell-rule">📘 {L(info.text)}</p>}
+      {info && <p className="small muted spell-rule">📖 {L(info.text)}</p>}
 
       {showTargets && (
         <>
@@ -262,7 +287,7 @@ function ActionFlow({ view, actor, action, reaction, onClose }: { view: RoomView
             <span className="p-mini grow">{healing ? T('¿A quién?', 'Who?') : T('Objetivo', 'Target')}{multi ? T(' (puedes elegir varios)', ' (you can pick several)') : ''}</span>
             {flow !== 'heal' && (
               <button className={`btn small ${multi ? 'primary' : ''}`} onClick={() => { if (multi && targets.length > 1) setTargets(targets.slice(0, 1)); setMulti(!multi); }}>
-                🎯 {multi ? T('Varios objetivos', 'Several targets') : T('Un objetivo', 'One target')}
+                {multi ? T('👥 Varios objetivos', '👥 Several targets') : T('👤 Un objetivo', '👤 One target')}
               </button>
             )}
           </div>
@@ -308,7 +333,7 @@ function ActionFlow({ view, actor, action, reaction, onClose }: { view: RoomView
           </div>
           {perRows && (
             <div className="per-targets">
-              <span className="p-mini">{outcome === 'heal' ? T('💚 Vida que suma cada uno', '💚 HP each one gets') : T('🎯 Daño en cada objetivo', '🎯 Damage on each target')}</span>
+              <span className="p-mini">{outcome === 'heal' ? T('💚 Vida que suma cada uno', '💚 HP each one gets') : T('💥 Daño en cada objetivo', '💥 Damage on each target')}</span>
               {targets.map((id) => {
                 const t = target(id);
                 if (!t) return null;
@@ -354,7 +379,7 @@ export function TurnPanel({ view, actor, reaction = false }: { view: RoomView; a
     <div className="turn-panel">
       {!reaction && (
         <div className="economy-chips">
-          {ECONOMY.map((k) => <span key={k} className={`eco-chip ${spent.has(k) ? 'used' : ''}`}>{spent.has(k) ? '✔' : '○'} {L(COST_NAMES[k])}</span>)}
+          {ECONOMY.map((k) => <span key={k} className={`eco-chip ${spent.has(k) ? 'used' : ''}`}>{spent.has(k) ? '✅' : '○'} {L(COST_NAMES[k])}</span>)}
         </div>
       )}
       <div className="action-grid">

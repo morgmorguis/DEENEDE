@@ -77,7 +77,7 @@ No uses `npx cap open android`: abre Android Studio y se queda esperando.
 
 ## Estado y notas que no se ven en el código
 
-- Versión **0.33.0** (6 dic 2026). Lo que hace cada versión está en `CHANGELOG.md` (lee solo la entrada que necesites).
+- Versión **0.34.0** (7 dic 2026). Lo que hace cada versión está en `CHANGELOG.md` (lee solo la entrada que necesites).
 - Turnos: el servidor solo acepta `act` en tu turno o como reacción (una por ronda); `nextTurn`, solo el DM o el dueño del turno.
 - Fases del combate compartido (`Encounter.phase`): `prep` (el DM prepara a solas; `viewFor` se lo oculta a los demás y no se anotan
   las entradas en el registro), `setup` (lanzado con `launch`: aviso que el jugador acepta con `accept` y antesala con «Listo»; empieza
@@ -97,6 +97,23 @@ No uses `npx cap open android`: abre Android Studio y se queda esperando.
   `di-en-di-imagenes-vistas` (antes, por código de partida) y usa `imagesToNotify`: lo que ya estaba en el diario sin cuenta previa no avisa.
   Ataques de los personajes preparados: una caja por ataque en `DmRoster`; se siguen guardando en `RosterEntry.attacks` (texto, uno por
   línea) con `splitAttacks`/`joinAttacks`/`attacksNote` de `src/party/rosterAttacks.ts` (las fichas antiguas separadas por «;» se leen igual).
+- Combate del DM (0.34): explicación de estados con `TipChip`/`CondChip` (también Ileso/Herido/Ensangrentado/
+  Derrotado en `StateBadge` y en la vista de la tele; un toque en la burbuja no llega a la fila de debajo). Ataques de enemigos y aliados:
+  `Combatant.attacks` (`CombatAttack`, limpiados con `cleanAttacks`; los jugadores no los reciben); `combatAttacks` (src/party/combatAttacks.ts)
+  junta esos, las líneas ⚔️ de las notas (cajas de ataque del roster) y el del bestiario; editor `AttacksEditor` y, al «Atacar», se elige
+  uno y su tipo de daño va en `act.damageType` → `SheetOp damage.damageType` (la ficha aplica resistencias). Icono del combatiente →
+  `CombatantSheetModal`: el DM gasta rasgos, conjuros (gastan espacio), objetos, recursos y espacios con `sheetUse` → `SheetOp use`,
+  que la app del jugador aplica con `applyDmUse` (src/rules/dmUse.ts; `Feature.used` vuelve con el descanso según su recarga).
+- Resumen del combate (📖 en el registro, `NarrativeModal`): primero pregunta lugar (sale del nombre del encuentro) y ambiente
+  (`StoryScene`); la historia va SIN números: `localNarrative(events, scene)` y, para la IA, `storyTranscript` (la fuerza del golpe con
+  `blowSize`: vida máxima del objetivo si viene en `after`, si no el daño; críticos destacados; «Goblin 2» → «el segundo Goblin» con `storyName`).
+  IA del PC (gratis, 0.34): el DM manda `{t:'story'}` por el WebSocket de la partida y el servidor del PC lo escribe con Ollama
+  (`server/story.ts`, modelo `ialocal-libre` de IA Local; DI_EN_DI_OLLAMA / DI_EN_DI_IA; de uno en uno; keep_alive 2m). Va por la
+  conexión de la partida, así que sirve «En casa» y «En la nube» (el relé pasa los mensajes tal cual) sin tocar la nube. Al abrir
+  el resumen se pregunta con `check`; si no contesta, solo salen Claude (si hay clave) y «sin IA». Instrucciones comunes en
+  `src/party/storyPrompt.ts` (`storyPrompt`, `splitStory`). ~26 s con la gráfica libre.
+- Emojis: todos los de la interfaz deben estar en la fuente «Di Emoji» (`src/emoji.css`, unicode-range). Si uno no está, usa
+  otro parecido que sí esté (🎯→👤/💥/🎲, 🤫→🙈, 🏪→⛺, 🪙→💰…) o dibújalo con scripts/arte/emojis.py. Los símbolos (✓ ✕ ▶ ★) son texto.
 - Crear la partida: `Room.open` (una partida nueva empieza cerrada; las guardadas antes se normalizan a abiertas). `openGame` = código nuevo
   y abierta (conserva un combate en `prep`; opcionalmente saca jugadores y borra el registro), `closeGame` = nadie entra y salen TODOS los
   jugadores (0.31.1; `removePlayers` se ignora). En el servidor (`closeGame()` en index.ts) es en dos pasos: primero `open:false` +
@@ -119,6 +136,11 @@ No uses `npx cap open android`: abre Android Studio y se queda esperando.
   quien dice «hola» con su código, su token o su clave de DM (le envía `{code, open, keys}`), contesta `/api/info?check=` por él y le pide
   `/img/…` y `/api/sheet`. En el PC cada jugador de la nube es un `Peer` más (igual que un WebSocket).
   Prueba de punta a punta: PC en el 3010 contra la nube real (casa, nube y clave caducada que se renueva sola).
+  **Reposo (0.34):** mientras el enlace está abierto Cloud Run cobra aunque no juegue nadie. Si nadie
+  está conectado por la nube durante `DI_EN_DI_REPOSO_MIN` minutos (30), el PC lo suelta (`cloudAsleep`, `NetView.cloud`
+  'asleep'); el DM lo despierta con «⚡ Despertar» (`ClientMessage {t:'wake'}`, `wakeCloud` en client.ts) o al crear partida,
+  código o sesión nueva. El jugador que ya estaba dentro (con token, por https) y recibe `bad-code` no sale: reintenta cada
+  minuto hasta 20 veces (`missingTries`, error `pc-asleep`), porque cada intento enciende la nube. Prueba: `scripts/prueba-reposo-nube.mjs`.
 - Unirse solo con el código: `findServer` (client.ts): 8 letras → la dirección del código; 6 letras → la página actual y la nube.
 - Compartido conmigo (jugador): `addSharedNotes` (client.ts) guarda en la carpeta `shared` del diario imágenes (`img:`), crónicas
   (`chr:`), entregas (`gift:`) e informes de combate (`cmb:`, `saveCombatReport` al terminar). La imagen completa va a IndexedDB

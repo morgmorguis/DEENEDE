@@ -149,7 +149,7 @@ export function DmImageLibrary({ view }: { view: RoomView }) {
       <div className="row wrap img-lib-tools">
         <div className="segmented">
           <button className={only === 'shared' ? 'on' : ''} onClick={() => { setOnly('shared'); setCat(''); }}>👥 {T('Compartidas', 'Shared')} ({sharedCount})</button>
-          <button className={only === 'all' ? 'on' : ''} onClick={() => { setOnly('all'); setCat(''); }}>🗂️ {T('Todas', 'All')} ({view.images.length})</button>
+          <button className={only === 'all' ? 'on' : ''} onClick={() => { setOnly('all'); setCat(''); }}>📂 {T('Todas', 'All')} ({view.images.length})</button>
         </div>
         {pool.length > 6 && <input className="grow" type="search" value={q} placeholder={T('Buscar por título…', 'Search by title…')} onChange={(e) => setQ(e.target.value)} />}
       </div>

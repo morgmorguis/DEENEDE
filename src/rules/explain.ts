@@ -117,7 +117,7 @@ export function explain(c: Character, t: InfoTarget): Explanation | null {
         info?.components ?? '',
         info ? L(info.duration) : '',
       ].filter(Boolean).join(' · ');
-      if (info) lines.push(`📘 ${T('Reglas 2024', '2024 rules')}: ${L(info.text)}`);
+      if (info) lines.push(`📖 ${T('Reglas 2024', '2024 rules')}: ${L(info.text)}`);
       if (sp.notes) lines.push(info ? `📝 ${T('Tus notas', 'Your notes')}: ${sp.notes}` : sp.notes);
       if (!info && !sp.notes) lines.push(T('No tengo este conjuro en la base de datos; añade una nota con lo que hace al editarlo.', 'This spell isn’t in the database; add a note describing it when you edit it.'));
       const dc = spellSaveDc(c);

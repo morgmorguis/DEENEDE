@@ -18,10 +18,26 @@ const mod = (n: number) => Math.floor((n - 10) / 2);
 /** Tipo de daño escrito a mano o importado que no está en la lista: se enseña tal cual */
 const dmgName = (d: string) => { try { return damageTypeName(d as never); } catch { return d; } };
 
+/** Las seis características con su modificador, puntuación y salvación */
+export function SheetAbilities({ c }: { c: Character }) {
+  const scores = abilityScores(c).scores;
+  return (
+    <div className="ro-abilities">
+      {ABILITIES.map((a) => (
+        <div key={a.id} className="ro-ab">
+          <span className="small muted">{abilityShort(a.id)}</span>
+          <b>{fmt(mod(scores[a.id]))}</b>
+          <span className="small">{scores[a.id]}</span>
+          <span className={`tiny ${saveProficient(c, a.id) ? 'good' : 'muted'}`}>{T('Salv.', 'Save')} {fmt(saveBonus(c, a.id))}{saveProficient(c, a.id) ? ' ★' : ''}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** La ficha entera, sin poder tocar nada */
 export function ReadOnlySheet({ c }: { c: Character }) {
   const cls = classById(c.classId);
-  const scores = abilityScores(c).scores;
   const hpMax = maxHp(c);
   const spellsByLevel = [...c.spells].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
   const items = (c.items ?? []).filter((i) => i.qty > 0);
@@ -53,19 +69,10 @@ export function ReadOnlySheet({ c }: { c: Character }) {
         </div>
       )}
 
-      <div className="ro-abilities">
-        {ABILITIES.map((a) => (
-          <div key={a.id} className="ro-ab">
-            <span className="small muted">{abilityShort(a.id)}</span>
-            <b>{fmt(mod(scores[a.id]))}</b>
-            <span className="small">{scores[a.id]}</span>
-            <span className={`tiny ${saveProficient(c, a.id) ? 'good' : 'muted'}`}>{T('Salv.', 'Save')} {fmt(saveBonus(c, a.id))}{saveProficient(c, a.id) ? ' ★' : ''}</span>
-          </div>
-        ))}
-      </div>
+      <SheetAbilities c={c} />
 
       <details className="ro-block">
-        <summary>🎯 {T('Habilidades', 'Skills')}</summary>
+        <summary>🧰 {T('Habilidades', 'Skills')}</summary>
         <div className="ro-skills">
           {SKILLS.map((s) => {
             const p = c.skillProf[s.id] ?? 0;
@@ -123,7 +130,7 @@ export function ReadOnlySheet({ c }: { c: Character }) {
       {(c.resistances.length > 0 || c.immunities.length > 0 || c.vulnerabilities.length > 0) && (
         <p className="small">
           {c.resistances.length > 0 && <>🛡️ {T('Resistencias', 'Resistances')}: {c.resistances.map(dmgName).join(', ')}. </>}
-          {c.immunities.length > 0 && <>🚫 {T('Inmunidades', 'Immunities')}: {c.immunities.map(dmgName).join(', ')}. </>}
+          {c.immunities.length > 0 && <>⛔ {T('Inmunidades', 'Immunities')}: {c.immunities.map(dmgName).join(', ')}. </>}
           {c.vulnerabilities.length > 0 && <>⚠️ {T('Vulnerabilidades', 'Vulnerabilities')}: {c.vulnerabilities.map(dmgName).join(', ')}.</>}
         </p>
       )}

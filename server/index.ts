@@ -13,6 +13,7 @@ import { apply, CAMPAIGN_KIND, canEnter, canFetchImage, createRoom, enterError, 
 import { CLOUD_SERVER, type ClientMessage, type Command as ClientCommand, type NetView, type ServerMessage } from '../src/party/protocol';
 import { isLanIp, lanAddress, lanCode } from '../src/party/lanCode';
 import { RelayHost, RelayHub, resolveCloud, type CloudConfig } from './relay';
+import { localAiModel, localStory } from './story';
 
 const args = process.argv.slice(2);
 const argValue = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
@@ -153,12 +154,15 @@ function saveCloud(cfg: CloudConfig | null) {
 }
 /** La partida del PC se juega en la nube ahora mismo (abierta y no «en casa») */
 const cloudMode = () => !CLOUD && main.room.open !== false && main.room.mode !== 'local';
+/** Partida en la nube en reposo (ver `wakeCloud`) y última vez que alguien la usó */
+let cloudAsleep = false;
+let cloudUsedAt = Date.now();
 /** Pide a la nube una entrada para este PC; si falla, lo reintenta mientras la partida siga en la nube */
 let autoLinking = false;
 let linkFailed = false;
 let linkRetry: NodeJS.Timeout | null = null;
 async function autoLink() {
-  if (CLOUD || autoLinking || cloudCfg || !cloudMode()) return;
+  if (CLOUD || autoLinking || cloudCfg || !cloudMode() || cloudAsleep) return;
   autoLinking = true;
   if (linkRetry) { clearTimeout(linkRetry); linkRetry = null; }
   broadcast(main);
@@ -211,7 +215,8 @@ const netView = (): NetView => {
   const ip = lanIp();
   let cloud: NetView['cloud'] = 'off';
   if (cloudMode()) {
-    if (relay.status === 'on') cloud = 'on';
+    if (cloudAsleep) cloud = 'asleep';
+    else if (relay.status === 'on') cloud = 'on';
     else if (relay.status === 'unreachable' || (linkFailed && !autoLinking)) cloud = 'unreachable';
     else cloud = 'connecting';
   }
@@ -224,14 +229,41 @@ function syncRelay() {
   if (CLOUD) return;
   const room = main.room;
   const open = cloudMode();
-  if (open || relay.peerCount > 0) lingerUntil = Date.now() + 10 * 60000;
-  const wanted = open || Date.now() < lingerUntil;
+  // Partida cerrada o «en casa»: el reposo no aplica y la próxima partida en la nube empieza despierta
+  if (!open) { cloudAsleep = false; cloudUsedAt = Date.now(); }
+  if ((open && !cloudAsleep) || relay.peerCount > 0) lingerUntil = Date.now() + 10 * 60000;
+  const wanted = !cloudAsleep && (open || Date.now() < lingerUntil);
   relay.update({ code: room.code, open, keys: [room.dmKey, ...room.members.map((m) => m.token)] }, wanted);
   if (lingerTimer) { clearTimeout(lingerTimer); lingerTimer = null; }
   if (!open && wanted) lingerTimer = setTimeout(syncRelay, lingerUntil - Date.now() + 1000);
-  if (open && !cloudCfg) void autoLink();
+  if (open && !cloudAsleep && !cloudCfg) void autoLink();
 }
 relay.setConfig(cloudCfg);
+
+// Reposo: si nadie entra por la nube en DI_EN_DI_REPOSO_MIN minutos (30), el PC suelta el enlace. Mientras el enlace está
+// abierto, el servidor de la nube sigue encendido y Google lo cobra aunque no juegue nadie; sin él se apaga solo.
+// El DM lo despierta desde su panel (`wake`) y al crear partida, código o sesión nueva. Los jugadores que ya estaban
+// lo reintentan despacio (client.ts) y vuelven a entrar solos al despertar.
+const SLEEP_MS = Math.max(0.05, Number(process.env.DI_EN_DI_REPOSO_MIN ?? 30) || 30) * 60000;
+function wakeCloud() {
+  cloudUsedAt = Date.now();
+  if (!cloudAsleep) return;
+  cloudAsleep = false;
+  console.log('→ 🌍 Partida en la nube despierta: conectando…');
+  syncRelay();
+  broadcast(main);
+}
+if (!CLOUD) {
+  setInterval(() => {
+    if (cloudAsleep || !cloudMode()) return;
+    if (relay.peerCount > 0) { cloudUsedAt = Date.now(); return; }
+    if (Date.now() - cloudUsedAt < SLEEP_MS) return;
+    cloudAsleep = true;
+    console.log(`\n→ 💤 Nadie ha entrado por la nube en ${Math.round(SLEEP_MS / 60000)} min: la partida en la nube queda en reposo para no gastar. Despiértala desde el panel del DM cuando vayáis a jugar.`);
+    syncRelay();
+    broadcast(main);
+  }, Math.min(60000, Math.max(1000, SLEEP_MS / 4))).unref();
+}
 
 // Escritura sin bloquear: en la nube el disco es un depósito de Cloud Storage y cada guardado es una subida
 const writeGame = async (g: Game) => {
@@ -574,10 +606,20 @@ function handleMessage(ws: Peer, data: string) {
   }
   const g = peerGame.get(ws);
   const id = g?.clients.get(ws);
+  if (g && id && msg.t === 'story') { void storyFor(ws, g, id, msg); return; }
+  if (g && id && msg.t === 'wake') {
+    if (!CLOUD && g === main && g.room.members.find((m) => m.id === id)?.role === 'dm') wakeCloud();
+    return;
+  }
   if (!g || !id || msg.t !== 'cmd') return;
   const room = g.room;
   const cmd = msg.cmd;
   touch(g);
+  // Empezar partida, código o sesión es señal de que se va a jugar: la nube se despierta (lo aplica `save` → syncRelay)
+  if (!CLOUD && g === main && (cmd.t === 'openGame' || cmd.t === 'newCode' || cmd.t === 'newSession') && room.members.find((m) => m.id === id)?.role === 'dm') {
+    cloudAsleep = false;
+    cloudUsedAt = Date.now();
+  }
   // Partida en casa: hace falta que el PC esté en una red de casa (su dirección va dentro del código)
   if (cmd.t === 'openGame' && cmd.mode === 'local' && (CLOUD || g !== main || !lanIp())) { send(ws, { t: 'error', message: 'no-lan' }); return; }
   // Imagen nueva del DM: se guarda en disco y a la partida solo van sus datos
@@ -613,6 +655,16 @@ function handleMessage(ws: Peer, data: string) {
   // Cerrar la partida: antes de sacar a los jugadores se guardan sus fichas
   if (cmd.t === 'closeGame' && room.members.find((m) => m.id === id)?.role === 'dm') { closeGame(g, id); return; }
   commit(g, id, cmd, ws);
+}
+
+/** Resumen del combate con la IA local de este PC (solo el DM; en la nube no hay) */
+async function storyFor(ws: Peer, g: Game, id: string, msg: Extract<ClientMessage, { t: 'story' }>) {
+  const reqId = String(msg.id ?? '').slice(0, 40);
+  if (g.room.members.find((m) => m.id === id)?.role !== 'dm') { send(ws, { t: 'story', id: reqId, ok: false, error: 'not-dm' }); return; }
+  if (CLOUD) { send(ws, { t: 'story', id: reqId, ok: false, error: 'no-local-ai' }); return; }
+  if (msg.check) { send(ws, { t: 'story', id: reqId, ...(await localAiModel() ? { ok: true } : { ok: false, error: 'no-local-ai' as const }) }); return; }
+  const r = await localStory(msg.lang === 'en' ? 'en' : 'es', String(msg.transcript ?? '').slice(-20000), { place: String(msg.place ?? ''), context: String(msg.context ?? '') });
+  send(ws, 'text' in r ? { t: 'story', id: reqId, ok: true, text: r.text } : { t: 'story', id: reqId, ok: false, error: r.error });
 }
 
 /** Aplica un comando a la partida, avisa y desconecta a quien ya no está, y guarda */

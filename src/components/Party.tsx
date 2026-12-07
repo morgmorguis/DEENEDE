@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { create } from 'zustand';
 import { useChar, useStore } from '../store';
-import { DEFAULT_SERVER, ERRORS, addSharedNotes, downloadAllSheets, fetchSavedSheet, findServer, httpBase, summaryOf, useParty } from '../party/client';
+import { DEFAULT_SERVER, ERRORS, addSharedNotes, askLocalStory, downloadAllSheets, fetchSavedSheet, findServer, httpBase, summaryOf, useParty, wakeCloud } from '../party/client';
 import type { CarriedLoot, CombatantView, GameMode, HpState, LogEvent, Member, RoomView } from '../party/protocol';
 import { mergeLoot, splitLoot } from '../party/encounterImport';
 import { NO_COINS, coinsText, hasCoins, itemLine } from '../rules/items';
@@ -15,12 +15,14 @@ import { CONDITIONS } from '../rules/srd';
 import { encounterDifficulty } from '../party/difficulty';
 import { Consumables } from './Consumables';
 import { BundleList, LootEditor, MyGifts, useSharedChar } from './Treasure';
-import { CondChip } from './CondChip';
+import { CondChip, TipChip } from './CondChip';
 import { MagicSummary } from './MagicSummary';
 import { MemberSheetModal } from './SheetViewer';
+import { AttacksEditor, CombatantSheetModal } from './CombatantSheet';
 import { PartyKills } from './PartyKills';
 import { TurnPanel, actionName } from './CombatActions';
-import { combatTranscript, lastCombat, localNarrative } from '../party/narrative';
+import { lastCombat, localNarrative, storyTranscript } from '../party/narrative';
+import { splitStory } from '../party/storyPrompt';
 import { describeError, narrateCombatWithClaude } from '../ai';
 import { DmImages, SharedGallery, useImageUrl } from './Images';
 import { DmNotes } from './DmNotes';
@@ -28,7 +30,7 @@ import { InspireButton } from './DmGroup';
 import { DmRollsSection, PendingRolls, RollLog } from './Rolls';
 import { CampaignBoard } from './Campaign';
 import { PlayerShop } from './Shop';
-import { L, T, locale } from '../i18n';
+import { L, T, getLang, locale } from '../i18n';
 import { askOk, askText } from './Confirm';
 import { randomCombatPhrase } from '../party/phrases';
 import { uid } from '../rules/factory';
@@ -45,10 +47,19 @@ const STATE_LABEL: Record<HpState, [string, string, string]> = {
 export const ENEMY_COLORS = ['#e5484d', '#f2862d', '#f5c542', '#46b36b', '#3e8ef7', '#9b6bf2', '#e85aa8', '#d9d9d9'];
 const kindIcon = (c: { kind: string }) => (c.kind === 'pc' ? '🛡️' : c.kind === 'npc' ? '🤝' : '👹');
 
+/** Qué quiere decir cada estado de la vida (lo que ven los jugadores de un enemigo) */
+const STATE_INFO: Record<Exclude<HpState, 'unknown'>, [string, string]> = {
+  unhurt: ['Tiene todos sus puntos de golpe: aún no le habéis hecho daño.', 'It has all its Hit Points: you haven’t damaged it yet.'],
+  hurt: ['Ha recibido daño, pero le queda más de la mitad de sus puntos de golpe.', 'It has taken damage but still has more than half its Hit Points.'],
+  bloodied: ['Le queda la mitad de sus puntos de golpe o menos (reglas 2024: «Ensangrentado»). Algunos rasgos y conjuros dependen de esto.', 'It has half its Hit Points or fewer (2024 rules: “Bloodied”). Some features and spells depend on this.'],
+  down: ['Ha llegado a 0 puntos de golpe: está fuera de combate (un monstruo suele morir; un personaje cae inconsciente).', 'It has dropped to 0 Hit Points: it’s out of the fight (a monster usually dies; a character falls Unconscious).'],
+};
+
 export function StateBadge({ state }: { state: HpState }) {
   if (state === 'unknown') return null;
   const [es, en, cls] = STATE_LABEL[state];
-  return <span className={`hp-state ${cls}`}>{state === 'bloodied' ? '🩸 ' : state === 'down' ? '💀 ' : ''}{T(es, en)}</span>;
+  const [ies, ien] = STATE_INFO[state];
+  return <TipChip info={{ title: T(es, en), short: T(ies, ien), effects: [] }} className={`hp-state ${cls}`}>{state === 'bloodied' ? '🩸 ' : state === 'down' ? '💀 ' : ''}{T(es, en)}</TipChip>;
 }
 
 function hpText(c: CombatantView) {
@@ -201,7 +212,10 @@ function baseLine(ev: LogEvent, dm: boolean): string {
   }
 }
 
-/** Resumen narrativo del último combate: sin IA o con Claude; el DM lo comparte y el jugador lo guarda */
+/**
+ * Resumen narrativo del último combate, en forma de historia y sin números: primero pregunta dónde fue y qué
+ * estaba pasando, y luego lo escribe sin IA o con Claude. El DM lo comparte y el jugador lo guarda.
+ */
 function NarrativeModal({ view, onClose }: { view: RoomView; onClose: () => void }) {
   const settings = useStore((s) => s.settings);
   const send = useParty((s) => s.send);
@@ -209,35 +223,88 @@ function NarrativeModal({ view, onClose }: { view: RoomView; onClose: () => void
   const c = useChar();
   const dm = view.you.role === 'dm';
   const events = lastCombat(view.log, view.encounter.order);
-  const local = localNarrative(events);
-  const [title, setTitle] = useState(local.title);
-  const [text, setText] = useState(local.text);
-  const [busy, setBusy] = useState(false);
+  // El nombre del encuentro («Taberna Malandra») sirve de primera idea para el lugar
+  const [place, setPlace] = useState(() => events.find((e) => e.kind === 'start')?.text ?? '');
+  const [context, setContext] = useState('');
+  const [written, setWritten] = useState(false);
+  const [title, setTitle] = useState('');
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState<'' | 'local' | 'claude'>('');
   const [err, setErr] = useState('');
-  const withAi = async () => {
-    setBusy(true); setErr('');
-    try {
-      const out = await narrateCombatWithClaude(settings.apiKey, settings.model, combatTranscript(events));
-      const [first, ...rest] = out.trim().split('\n');
-      setTitle(first.replace(/^#+\s*/, '').trim() || local.title);
-      setText(rest.join('\n').trim());
-    } catch (e) { setErr(describeError(e)); }
-    setBusy(false);
+  // IA local del PC del DM (Qwen libre en Ollama): gratis; se pregunta al abrir si está encendida
+  const [local, setLocal] = useState<'checking' | 'yes' | 'no'>(dm ? 'checking' : 'no');
+  useEffect(() => {
+    if (!dm) return;
+    let alive = true;
+    void askLocalStory({ check: true }).then((r) => { if (alive) setLocal(r.ok ? 'yes' : 'no'); });
+    return () => { alive = false; };
+  }, [dm]);
+  const scene = { place, context };
+  const withoutAi = () => { const l = localNarrative(events, scene); setTitle(l.title); setText(l.text); setErr(''); setWritten(true); };
+  const show = (out: string) => {
+    const s = splitStory(out);
+    setTitle(s.title || localNarrative(events, scene).title);
+    setText(s.text);
+    setWritten(true);
   };
+  const withLocal = async () => {
+    setBusy('local'); setErr('');
+    const r = await askLocalStory({ lang: getLang() === 'es' ? 'es' : 'en', transcript: storyTranscript(events), place, context });
+    if (r.ok && r.text) show(r.text);
+    else {
+      if (r.error === 'no-local-ai') setLocal('no');
+      setErr(r.error === 'busy' ? T('La IA del PC ya está escribiendo otro resumen. Espera un poco y vuelve a probar.', 'The PC’s AI is already writing another story. Wait a bit and try again.')
+        : r.error === 'no-local-ai' ? T('La IA del PC no está encendida. Abre IA Local en el PC del servidor y vuelve a probar.', 'The PC’s AI isn’t on. Open IA Local on the server PC and try again.')
+          : T('La IA del PC no ha podido escribirlo. Prueba otra vez o escríbelo sin IA.', 'The PC’s AI couldn’t write it. Try again or write it without AI.'));
+    }
+    setBusy('');
+  };
+  const withClaude = async () => {
+    setBusy('claude'); setErr('');
+    try { show(await narrateCombatWithClaude(settings.apiKey, settings.model, storyTranscript(events), scene)); } catch (e) { setErr(describeError(e)); }
+    setBusy('');
+  };
+  const again = local === 'yes' ? withLocal : withClaude;
+  const writing = T('Escribiendo…', 'Writing…');
   return (
-    <Modal title={T('📖 Resumen narrativo del combate', '📖 Combat narrative')} onClose={onClose}>
-      <div className="row wrap">
-        <button className="btn small" onClick={() => { setTitle(local.title); setText(local.text); }}>⚙️ {T('Sin IA', 'Without AI')}</button>
-        <button className="btn small primary" disabled={busy || !settings.apiKey} onClick={() => void withAi()}>✨ {busy ? T('Escribiendo…', 'Writing…') : T('Con IA (Claude)', 'With AI (Claude)')}</button>
-      </div>
-      {!settings.apiKey && <p className="hint">{T('Para la versión con IA pon tu clave de Claude en Ajustes. La versión sin IA funciona siempre.', 'For the AI version add your Claude key in Settings. The version without AI always works.')}</p>}
-      {err && <p className="error">⚠️ {err}</p>}
-      <label className="field">{T('Título', 'Title')}<input value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-      <textarea className="tall" value={text} onChange={(e) => setText(e.target.value)} />
-      {dm ? (
-        <button className="btn primary full" disabled={!text.trim()} onClick={() => { send({ t: 'chronicleShare', title, text }); useStore.getState().showToast(T('📤 Crónica compartida', '📤 Chronicle shared'), [T('Se guarda en el diario de cada jugador (Compartido).', 'It’s saved in each player’s journal (Shared).')]); onClose(); }}>📤 {T('Compartir con los jugadores', 'Share with the players')}</button>
+    <Modal title={T('📖 Resumen del combate', '📖 Combat story')} onClose={onClose}>
+      {!written ? (
+        <>
+          <p className="small">{T('Antes de escribirlo, cuéntame un par de cosas. Con eso y el registro del combate se escribe una pequeña historia, sin números: los golpes se cuentan por su fuerza y los críticos, como lo que son.', 'Before writing it, tell me a couple of things. With that and the combat log a short story is written, without numbers: blows are told by their strength and critical hits as what they are.')}</p>
+          <label className="field">🗺️ {T('¿Dónde fue el combate?', 'Where did the fight happen?')}
+            <input value={place} autoFocus placeholder={T('la Taberna Malandra, el puente del molino…', 'the Rascal Tavern, the mill bridge…')} onChange={(e) => setPlace(e.target.value)} />
+          </label>
+          <label className="field">🌙 {T('¿Qué estaba pasando? (opcional)', 'What was going on? (optional)')}
+            <input value={context} placeholder={T('caía la noche y llovía; escoltaban la caravana…', 'night was falling and it rained; they were escorting the caravan…')} onChange={(e) => setContext(e.target.value)} />
+          </label>
+          <div className="row wrap">
+            {local === 'yes' && <button className="btn primary grow" disabled={!!busy} onClick={() => void withLocal()}>🤖 {busy === 'local' ? writing : T('Escribir con la IA del PC', 'Write with the PC’s AI')}</button>}
+            {settings.apiKey && <button className={`btn grow ${local === 'yes' ? '' : 'primary'}`} disabled={!!busy} onClick={() => void withClaude()}>✨ {busy === 'claude' ? writing : T('Escribir con Claude', 'Write with Claude')}</button>}
+            <button className="btn grow" disabled={!!busy} onClick={withoutAi}>⚙️ {T('Escribir sin IA', 'Write without AI')}</button>
+          </div>
+          {busy === 'local' && <p className="hint">{T('Lo está escribiendo la IA del PC del DM (Qwen libre). Tarda uno o dos minutos; la primera vez, algo más.', 'The DM’s PC AI (Qwen libre) is writing it. It takes a minute or two; a bit longer the first time.')}</p>}
+          {dm && local === 'checking' && <p className="hint">{T('Buscando la IA del PC…', 'Looking for the PC’s AI…')}</p>}
+          {dm && local === 'no' && <p className="hint">{T('Para escribirlo con IA gratis, abre IA Local en el PC donde está el servidor de la partida y vuelve a abrir este resumen. La versión sin IA funciona siempre.', 'To write it with AI for free, open IA Local on the PC running the game server and open this story again. The version without AI always works.')}</p>}
+          {!dm && !settings.apiKey && <p className="hint">{T('Para la versión con IA pon tu clave de Claude en Ajustes. La versión sin IA funciona siempre.', 'For the AI version add your Claude key in Settings. The version without AI always works.')}</p>}
+          {err && <p className="error">⚠️ {err}</p>}
+        </>
       ) : (
-        <button className="btn primary full" disabled={!text.trim()} onClick={() => { addNote({ title: `📖 ${title}`, body: text, kind: 'story', folderId: c.noteFolders.find((f) => f.key === 'chronicles')?.id ?? null }); onClose(); }}>📜 {T('Guardar en mi diario', 'Save to my journal')}</button>
+        <>
+          <div className="row wrap">
+            <button className="btn small" onClick={() => setWritten(false)}>↩ {T('Cambiar el lugar', 'Change the place')}</button>
+            <button className="btn small" disabled={!!busy} onClick={withoutAi}>⚙️ {T('Sin IA', 'Without AI')}</button>
+            {(local === 'yes' || settings.apiKey) && <button className="btn small primary" disabled={!!busy} onClick={() => void again()}>{local === 'yes' ? '🤖' : '✨'} {busy ? writing : T('Otra vez con IA', 'Again with AI')}</button>}
+          </div>
+          {busy === 'local' && <p className="hint">{T('Lo está escribiendo la IA del PC del DM. Tarda uno o dos minutos.', 'The DM’s PC AI is writing it. It takes a minute or two.')}</p>}
+          {err && <p className="error">⚠️ {err}</p>}
+          <label className="field">{T('Título', 'Title')}<input value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+          <textarea className="tall" value={text} onChange={(e) => setText(e.target.value)} />
+          {dm ? (
+            <button className="btn primary full" disabled={!text.trim()} onClick={() => { send({ t: 'chronicleShare', title, text }); useStore.getState().showToast(T('📤 Crónica compartida', '📤 Chronicle shared'), [T('Se guarda en el diario de cada jugador (Compartido).', 'It’s saved in each player’s journal (Shared).')]); onClose(); }}>📤 {T('Compartir con los jugadores', 'Share with the players')}</button>
+          ) : (
+            <button className="btn primary full" disabled={!text.trim()} onClick={() => { addNote({ title: `📖 ${title}`, body: text, kind: 'story', folderId: c.noteFolders.find((f) => f.key === 'chronicles')?.id ?? null }); onClose(); }}>📜 {T('Guardar en mi diario', 'Save to my journal')}</button>
+          )}
+        </>
       )}
     </Modal>
   );
@@ -315,7 +382,7 @@ function CombatLog({ view }: { view: RoomView }) {
   const inCombat = view.encounter.active && (view.encounter.phase !== 'prep' || view.you.role === 'dm');
   return (
     <Section title={T('Registro del combate', 'Combat log')} right={<span className="row">
-      {inCombat && <button className={`btn small ${mini ? 'primary' : ''}`} title={T('Ver el registro en una ventanita siempre visible', 'Show the log in a small always-visible window')} onClick={toggleMini}>🗗 {T('Ventanita', 'Pop-up')}</button>}
+      {inCombat && <button className={`btn small ${mini ? 'primary' : ''}`} title={T('Ver el registro en una ventanita siempre visible', 'Show the log in a small always-visible window')} onClick={toggleMini}>📺 {T('Ventanita', 'Pop-up')}</button>}
       <button className="btn small" disabled={!events.length} onClick={() => setStory(true)}>📖 {T('Resumen', 'Story')}</button>
       <button className="btn small" disabled={!events.length} onClick={() => setReport(true)}>📜 {T('Informe', 'Report')}</button>
     </span>}>
@@ -514,7 +581,7 @@ function MonsterPicker({ view, onClose }: { view: RoomView; onClose: () => void 
   );
 }
 
-function DmCombatantModal({ c, onClose }: { c: CombatantView; onClose: () => void }) {
+function DmCombatantModal({ c, onClose, onSheet }: { c: CombatantView; onClose: () => void; onSheet?: () => void }) {
   const send = useParty((s) => s.send);
   const [f, setF] = useState({ name: c.name, hp: String(c.hp ?? ''), hpMax: String(c.hpMax ?? ''), temp: String(c.temp ?? 0), ac: String(c.ac ?? ''), initiative: String(c.initiative ?? ''), notes: c.notes ?? '' });
   const num = (s: string) => (s.trim() === '' ? null : Number(s));
@@ -524,6 +591,7 @@ function DmCombatantModal({ c, onClose }: { c: CombatantView; onClose: () => voi
   };
   return (
     <Modal title={`${kindIcon(c)} ${c.name}`} onClose={onClose}>
+      {onSheet && <button className="btn small full" onClick={onSheet}>📋 {T('Ver el resumen de su ficha', 'See their sheet summary')}</button>}
       {c.kind !== 'pc' && (
         <div className="row wrap">
           <button className={`btn small ${c.hidden ? 'primary' : ''}`} onClick={() => send({ t: 'update', id: c.id, patch: { hidden: !c.hidden } })}>{c.hidden ? `👁️ ${T('Revelar a los jugadores', 'Reveal to players')}` : `🙈 ${T('Ocultar', 'Hide')}`}</button>
@@ -546,6 +614,7 @@ function DmCombatantModal({ c, onClose }: { c: CombatantView; onClose: () => voi
         <label className="field">{T('Iniciativa', 'Initiative')}<input type="number" value={f.initiative} onChange={(e) => setF({ ...f, initiative: e.target.value })} /></label>
       </div>
       <TimedConditions c={c} />
+      {c.kind !== 'pc' && <AttacksEditor c={c} />}
       {c.kind !== 'pc' && <CountersEditor c={c} />}
       {c.kind !== 'pc' && (
         <label className="field">{T('Valor de desafío (VD)', 'Challenge Rating (CR)')}
@@ -782,7 +851,7 @@ function DmTurn({ view }: { view: RoomView }) {
 }
 
 /** Lista del orden de combate (burbujas): el DM la ve con todo; los jugadores, la iniciativa y los estados */
-function OrderList({ view, onEdit }: { view: RoomView; onEdit?: (c: CombatantView) => void }) {
+function OrderList({ view, onEdit, onSheet }: { view: RoomView; onEdit?: (c: CombatantView) => void; onSheet?: (c: CombatantView) => void }) {
   const dm = view.you.role === 'dm';
   const e = view.encounter;
   return (
@@ -793,7 +862,11 @@ function OrderList({ view, onEdit }: { view: RoomView; onEdit?: (c: CombatantVie
         return (
           <li key={c.id} className={`${c.kind} ${active ? 'active' : ''} ${mine ? 'mine' : ''} ${c.state === 'down' ? 'down' : ''} ${c.hidden ? 'hidden' : ''}`} style={c.color ? { borderLeft: `6px solid ${c.color}` } : undefined} onClick={() => dm && onEdit?.(c)}>
             <span className="po-init">{c.initiative ?? '–'}</span>
-            <span className="po-name" style={c.color ? { color: c.color } : undefined}>{kindIcon(c)} {c.name}{c.hidden && <span className="hidden-tag">🙈 {T('oculto', 'hidden')}</span>}{active && <span className="bubble-turn">{T('turno', 'turn')}</span>}</span>
+            <span className="po-name" style={c.color ? { color: c.color } : undefined}>{dm && onSheet ? (
+              <button className="po-icon" title={T('Resumen de su ficha', 'Sheet summary')} aria-label={T(`Resumen de la ficha de ${c.name}`, `${c.name}’s sheet summary`)} onClick={(ev) => { ev.stopPropagation(); onSheet(c); }}>
+                {c.kind === 'pc' && view.members.find((m) => m.id === c.ownerId)?.summary?.face ? <img src={view.members.find((m) => m.id === c.ownerId)!.summary!.face} alt="" /> : kindIcon(c)}
+              </button>
+            ) : kindIcon(c)} {c.name}{c.hidden && <span className="hidden-tag">🙈 {T('oculto', 'hidden')}</span>}{active && <span className="bubble-turn">{T('turno', 'turn')}</span>}</span>
             <span className="po-hp">
               {c.hp != null && <b>❤️ {hpText(c)}</b>}
               {c.state !== 'unknown' && (c.kind !== 'pc' || c.hp == null) && <StateBadge state={c.state} />}
@@ -949,6 +1022,7 @@ function SharedCombat({ view }: { view: RoomView }) {
   const send = useParty((s) => s.send);
   const dm = view.you.role === 'dm';
   const [edit, setEdit] = useState<CombatantView | null>(null);
+  const [sheet, setSheet] = useState<CombatantView | null>(null);
   const [adding, setAdding] = useState(false);
   const e = view.encounter;
   const myPc = e.order.find((c) => c.kind === 'pc' && c.ownerId === view.you.id);
@@ -998,7 +1072,8 @@ function SharedCombat({ view }: { view: RoomView }) {
             if (await askOk(T('¿Terminar el combate? Los jugadores vuelven a su ficha y lo que llevaban los enemigos pasa al botín.', 'End combat? Players go back to their sheet and what the enemies carried goes to the loot.'))) send({ t: 'end' });
           }}>{prep ? `🗑️ ${T('Descartar', 'Discard')}` : `🏁 ${T('Terminar', 'End')}`}</button> : undefined}>
           {e.order.length === 0 && prep && <p className="muted small">{T('Aún no hay nadie. Añade enemigos de tu lista o del bestiario.', 'Nobody yet. Add enemies from your list or the bestiary.')}</p>}
-          <OrderList view={view} onEdit={setEdit} />
+          <OrderList view={view} onEdit={setEdit} onSheet={setSheet} />
+          {dm && e.order.length > 0 && <p className="hint small">📋 {T('Toca el icono de un combatiente para ver el resumen de su ficha (y gastar rasgos, conjuros u objetos); toca su fila para editarlo.', 'Tap a combatant’s icon to see their sheet summary (and use up features, spells or items); tap their row to edit them.')}</p>}
           {dm && <DifficultyBar view={view} />}
           {e.hiddenTurn && <p className="hint">{T('Está actuando algo que aún no veis…', 'Something you can’t see yet is acting…')}</p>}
           {dm && (
@@ -1037,7 +1112,8 @@ function SharedCombat({ view }: { view: RoomView }) {
           </div>
         </Section>
       )}
-      {edit && <DmCombatantModal c={view.encounter.order.find((x) => x.id === edit.id) ?? edit} onClose={() => setEdit(null)} />}
+      {edit && <DmCombatantModal c={view.encounter.order.find((x) => x.id === edit.id) ?? edit} onClose={() => setEdit(null)} onSheet={() => { setSheet(edit); setEdit(null); }} />}
+      {sheet && <CombatantSheetModal view={view} c={view.encounter.order.find((x) => x.id === sheet.id) ?? sheet} onClose={() => setSheet(null)} onEdit={() => { setEdit(sheet); setSheet(null); }} />}
       {adding && <MonsterPicker view={view} onClose={() => setAdding(false)} />}
     </>
   );
@@ -1279,7 +1355,7 @@ export function TvView() {
                 <span className="tv-hp">{c.hp != null ? `❤️ ${hpText(c)}` : <StateBadge state={c.state} />}</span>
                 <span className="tv-conds">
                   {sum?.concentration && <span className="cond-chip conc">🧠 {sum.concentration}</span>}
-                  {[...(c.conditions ?? []).map((x) => x.name), ...(sum?.conditions ?? [])].map((x, i) => <span key={i} className="cond-chip">{x}</span>)}
+                  {[...(c.conditions ?? []).map((x) => x.name), ...(sum?.conditions ?? [])].map((x, i) => <CondChip key={i} name={x} />)}
                 </span>
               </li>
             );
@@ -1381,8 +1457,16 @@ function NetStatus({ view }: { view: RoomView }) {
     connecting: T('⏳ conectando con la nube…', '⏳ connecting to the cloud…'),
     off: T('⏳ conectando con la nube…', '⏳ connecting to the cloud…'),
     unreachable: T('⚠️ no consigo conectar con la nube. Comprueba la conexión a Internet de este PC; lo sigo intentando solo.', '⚠️ can’t reach the cloud. Check this PC’s Internet connection; I keep trying on my own.'),
+    asleep: T('🌙 en reposo: nadie ha entrado por la nube en un rato y la he desconectado para que no gaste. Nadie puede entrar hasta que la despiertes.', '🌙 asleep: nobody joined through the cloud for a while, so I disconnected it to save money. Nobody can join until you wake it.'),
   };
-  return <p className={`net-status ${net.cloud} small`}>🌍 <b>{T('Partida en la nube', 'Cloud game')}</b> · {text[net.cloud]}</p>;
+  return (
+    <div className={`net-status ${net.cloud} small`}>
+      🌍 <b>{T('Partida en la nube', 'Cloud game')}</b> · {text[net.cloud] ?? text.connecting}
+      {net.cloud === 'asleep' && (
+        <button className="btn primary full" style={{ marginTop: 6 }} onClick={() => { if (!wakeCloud()) useStore.getState().showToast(T('Sin conexión', 'Offline'), [T('No hay conexión con el servidor de este PC.', 'No connection to this PC’s server.')]); }}>⚡ {T('Despertar la partida en la nube', 'Wake the cloud game')}</button>
+      )}
+    </div>
+  );
 }
 
 /** Enlace para abrir la vista de la tele en un navegador (en casa, de la misma Wi-Fi) */
