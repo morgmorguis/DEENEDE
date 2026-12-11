@@ -156,7 +156,7 @@ th { font: 700 15px var(--f-head); color: var(--gold); }
       <li><a class="sub" href="#bonificadores">Bonificadores de clase y especie</a></li>
       <li><a href="#avisos">Avisos de la ficha</a></li>
       <li><a href="#nivel">Subir de nivel</a></li>
-      <li><a href="#combate">Combate en solitario</a></li>
+      <li><a href="#combate">Combate: modo prueba</a></li>
       <li><a href="#municion">Objetos, munición y consumibles</a></li>
       <li><a class="sub" href="#equipar">Equipar objetos</a></li>
       <li><a href="#asistente">El asistente</a></li>
@@ -345,14 +345,15 @@ th { font: 700 15px var(--f-head); color: var(--gold); }
 
     <!-- 7 -->
     <section class="chapter" id="combate">
-      <div class="chapter-head"><span class="chapter-num">Capítulo 08</span><h2>Combate en solitario</h2></div>
+      <div class="chapter-head"><span class="chapter-num">Capítulo 08</span><h2>Combate: modo prueba</h2></div>
       <div class="split">
         <div>
-          <p>La pestaña <b>Combate</b> sirve para llevar tu turno aunque no uséis la partida compartida. Al pulsar <b>¡Empezar combate!</b> salta la transición y la app te pregunta tu iniciativa (la escribes o la tira por ti; nunca sola).</p>
+          <p>El combate lo empieza siempre el <b>DM</b> desde su pantalla (capítulo de la partida). Para probarlo sin DM, en la pestaña <b>Combate</b> (sin estar en una partida) pulsa <b>🧪 Modo prueba</b>: se monta un combate de mentira en tu propio dispositivo, igual que el de una partida.</p>
           <ul class="list">
-            <li><b>Orden de iniciativa</b> en burbujas: añade compañeros y enemigos y arrástralos para reordenar. Los enemigos empiezan con vida «?» y se va sumando el daño que reciben. Si dos empatan, va antes quien tiene más <b>Destreza</b> (cada uno tiene su casilla «Destreza (desempates)»).</li>
-            <li><b>Tu turno:</b> anota «He pegado», «He curado» u «Otra acción»; en el turno de los demás, si han pegado, curado o recibido daño. Sin dados (en Ajustes puedes escribir la tirada).</li>
-            <li>Casillas de <b>acción, acción adicional y reacción</b>, movimiento restante, conjuros con sus espacios, recursos, efectos con duración y una chuleta de las acciones 2024.</li>
+            <li>Llega el <b>aviso del encuentro</b> con dos enemigos de ejemplo; aceptas, tiras iniciativa en la antesala y pulsas <b>«Listo»</b>.</li>
+            <li>En tu turno, <b>Atacar</b> te deja marcar <b>Impacta</b>, <b>He fallado</b> o <b>💥 20 natural</b> (crítico: dobla los dados de daño), con sus animaciones y sonidos.</li>
+            <li>La barra de arriba cambia entre <b>🧝 Jugador</b> y <b>🎲 DM</b>: como DM puedes añadir enemigos del bestiario, hacer que te ataquen, pasar turnos y terminar el combate. Lo que te hagan mientras haces de DM te llega a la ficha al volver.</li>
+            <li><b>Salir</b> borra el combate de prueba y <b>devuelve tu ficha a como estaba</b> antes de entrar. No usa ningún servidor ni la nube.</li>
           </ul>
         </div>
         <figure><img class="phone" src="img/09-fx-combate.jpg" alt="Transición a pantalla completa con el texto ¡COMBATE! en pixel" width="700" height="1515" loading="lazy"><figcaption>«¡COMBATE!»</figcaption></figure>
@@ -485,7 +486,7 @@ th { font: 700 15px var(--f-head); color: var(--gold); }
         <li><b>Pestaña ⚔️ Combate</b> propia del DM: el orden de turnos y el registro a la vez, y debajo el panel <b>Turno de…</b> para jugar la criatura del turno (o elegir otra) con las mismas acciones que los jugadores. Los monstruos del bestiario traen su ataque ya puesto.</li>
         <li><b>Colores:</b> toca un enemigo y elige su color para distinguir «el goblin rojo» del verde; los jugadores lo ven igual en el orden y al elegir objetivo.</li>
         <li><b>Retratos:</b> cada enemigo y aliado lleva en su bolita un retrato pintado que encaja con lo que es (se pone solo y sin repetir: tres goblins, tres caras). Cuando queda <b>ensangrentado</b> se ve su versión herida. Para cambiarlo, toca la criatura → <b>Elegir / Cambiar</b>: <b>Sugeridos</b>, <b>Biblioteca</b> (748 retratos por raza y papel o por tipo de criatura) o <b>Míos</b>, donde puedes <b>📤 subir</b> tus propias imágenes y encuadrar la cara. En <b>Personajes</b> y en <b>Encuentros</b> (botón 🖼️) puedes dejarlo elegido de antemano.</li>
-        <li><b>Animaciones:</b> los golpes, críticos, fallos, curas y caídas se ven en las bolitas de todos (y en la tele). Al empezar los turnos sale la presentación <b>«VS»</b> con los dos bandos y el nombre del encuentro; al terminar, la pantalla de <b>¡VICTORIA!</b> con las bajas, los PX de los enemigos derrotados (botón para sumarlos a la ficha) y el botín.</li>
+        <li><b>Animaciones:</b> los golpes, críticos, fallos, curas y caídas se ven en las bolitas de todos (y en la tele). Al empezar los turnos sale la presentación <b>«VS»</b> con los dos bandos y el nombre del encuentro; al terminar, la pantalla de <b>¡VICTORIA!</b> con las bajas (y el botín, solo para el DM). El combate no reparte PX.</li>
         <li><b>Ocultos:</b> no llegan a los móviles de los jugadores hasta que los revelas (ni al registro ni al resumen).</li>
         <li><b>Ficha del jugador:</b> toca su cara (en Partida, o 📜 en Grupo) para ver su ficha tal como entró en su último combate; se sube sola al empezar cada combate.</li>
         <li><b>Vida de los compañeros:</b> por defecto cada jugador solo ve su propia vida; de los demás ve su estado (herido, ensangrentado…). Marca <b>❤️ Los jugadores ven la vida de sus compañeros</b> en la sección Party para mostrarla.</li>
@@ -494,7 +495,7 @@ th { font: 700 15px var(--f-head); color: var(--gold); }
         <li><b>Ficha rápida</b>: toca el icono de un combatiente para ver lo que tiene y <b>gastar</b> rasgos, conjuros (gastan espacio), objetos y recursos. Si es un jugador, en su móvil se marca como <b>Gastado</b> y vuelve con el descanso que toque.</li>
         <li><b>Estados explicados</b>: toca cualquier estado (envenenado, herido, ensangrentado…) para ver qué significa.</li>
         <li><b>Condiciones con duración</b> por criatura, que bajan solas al acabar su turno; <b>contadores</b> como acciones legendarias (vuelven en su turno) y resistencias legendarias.</li>
-        <li><b>Dificultad del encuentro</b> con el presupuesto de PX de 2024, y quién se está concentrando o haciendo salvaciones contra la muerte.</li>
+        <li><b>Dificultad del encuentro</b> según las reglas de 2024, y quién se está concentrando o haciendo salvaciones contra la muerte.</li>
       </ul>
       <figure><img class="shot" src="img/19-dm.jpg" alt="Pantalla del DM en el PC: party, combatientes con vida exacta, CA, condiciones y dificultad" width="1200" height="806" loading="lazy"><figcaption>La pantalla del DM en el PC.</figcaption></figure>
       <figure><img class="shot" src="img/49-dm-combate.jpg" alt="Pestaña Combate del DM: orden con colores, jefe goblin oculto, registro y panel Turno de Jefe goblin" width="1200" height="806" loading="lazy"><figcaption>La pestaña Combate del DM.</figcaption></figure>
@@ -648,7 +649,7 @@ th { font: 700 15px var(--f-head); color: var(--gold); }
       <h3>Google Play Protect bloquea la instalación</h3>
       <p>Es normal en un APK que no viene de la tienda. En el aviso pulsa «Más detalles» → «Instalar de todas formas».</p>
       <h3>Un enemigo tiene la vida «?» y no sé si ha caído</h3>
-      <p>Toca su burbuja (en solitario) o su fila (el DM) y escribe sus PG máximos cuando los sepas; la app ya lleva la cuenta del daño recibido. Sin vida máxima no puede contar el golpe final para el kill count.</p>
+      <p>El DM toca su fila y escribe sus PG máximos cuando los sepas; la app ya lleva la cuenta del daño recibido. Sin vida máxima no puede contar el golpe final para el kill count.</p>
       <h3>Mi conjuro no aparece en las sugerencias</h3>
       <p>La app tiene los conjuros más habituales del SRD 5.2. Escríbelo a mano y añade en notas lo que hace: al mantenerlo pulsado verás tus notas y sus límites.</p>
       <h3>Los jugadores no pueden conectar</h3>

@@ -1,12 +1,11 @@
 // Pantallas grandes del combate compartido: la presentación «VS» cuando empiezan los turnos (el grupo a un lado,
-// los enemigos al otro y el nombre del encuentro) y la de «¡VICTORIA!» al terminar (bajas, PX y botín).
+// los enemigos al otro y el nombre del encuentro) y la de «¡VICTORIA!» al terminar (bajas y, para el DM, botín).
 // Las ve todo el mundo (DM, jugadores y la tele); salen del registro del combate, como los efectos de las bolitas.
 import { useEffect, useRef } from 'react';
 import { create } from 'zustand';
 import { useParty } from '../party/client';
-import type { CombatantView, LogEvent, RoomView } from '../party/protocol';
+import type { CombatantView, RoomView } from '../party/protocol';
 import { coinsText, hasCoins, itemLine } from '../rules/items';
-import { useStore } from '../store';
 import { T } from '../i18n';
 import { PortraitImg } from './Portrait';
 import { useFxLevel } from './CombatFx';
@@ -16,34 +15,7 @@ interface Fighter { id: string; name: string; face?: string; portrait?: string; 
 interface Kill { id: string; name: string; portrait?: string; by?: string }
 export type BattleScene =
   | { kind: 'versus'; key: number; title: string | null; party: Fighter[]; foes: Fighter[] }
-  | { kind: 'victory'; key: number; outcome: 'win' | 'lose' | 'end'; title: string | null; kills: Kill[]; xp: number; pcs: number; loot: string[]; lootCount: number; player: boolean };
-
-/** PX del último combate para el jugador: se pueden sumar desde la victoria o desde «Fin del combate» (una sola vez) */
-const XP_KEY = 'dnd.combatXp';
-interface CombatXp { pending: { id: string; share: number } | null; added: string[] }
-const loadXp = (): CombatXp => { try { const x = JSON.parse(localStorage.getItem(XP_KEY) || 'null'); if (x && Array.isArray(x.added)) return x; } catch { /* sin datos */ } return { pending: null, added: [] }; };
-export const useCombatXp = create<CombatXp & { offer: (id: string, share: number) => void; add: () => void }>((set, get) => {
-  const save = (x: CombatXp) => { try { localStorage.setItem(XP_KEY, JSON.stringify(x)); } catch { /* sin espacio */ } set(x); };
-  return {
-    ...loadXp(),
-    offer: (id, share) => { const { added } = get(); save({ pending: { id, share }, added }); },
-    add: () => {
-      const { pending, added } = get();
-      if (!pending || added.includes(pending.id)) return;
-      useStore.getState().update((c) => { c.xp = Math.max(0, (c.xp ?? 0) + pending.share); });
-      save({ pending, added: [...added, pending.id].slice(-30) });
-    },
-  };
-});
-
-/** Botón «Sumar N PX a mi ficha» del último combate (nada si no hay PX que sumar) */
-export function CombatXpButton() {
-  const pending = useCombatXp((s) => s.pending);
-  const done = useCombatXp((s) => !!s.pending && s.added.includes(s.pending.id));
-  const add = useCombatXp((s) => s.add);
-  if (!pending || pending.share <= 0) return null;
-  return <button className="btn small primary" disabled={done} onClick={add}>{done ? T('✅ Sumados a tu ficha', '✅ Added to your sheet') : T(`➕ Sumar ${pending.share} PX a mi ficha`, `➕ Add ${pending.share} XP to my sheet`)}</button>;
-}
+  | { kind: 'victory'; key: number; outcome: 'win' | 'lose' | 'end'; title: string | null; kills: Kill[]; loot: string[] };
 
 export const useBattleScene = create<{ scene: BattleScene | null; show: (s: BattleScene) => void; close: () => void }>((set) => ({
   scene: null,
@@ -68,7 +40,7 @@ export function versusScene(view: RoomView): BattleScene {
 }
 
 /** Victoria (o derrota, o fin sin más) a partir de cómo estaba el combate justo antes de terminar */
-export function victoryScene(before: RoomView, now: RoomView, end: LogEvent): BattleScene {
+export function victoryScene(before: RoomView, now: RoomView): BattleScene {
   const order = before.encounter.order.filter((c) => !c.hidden);
   const foes = order.filter((c) => c.kind === 'monster');
   const pcs = order.filter((c) => c.kind === 'pc');
@@ -79,11 +51,10 @@ export function victoryScene(before: RoomView, now: RoomView, end: LogEvent): Ba
     const k = ev ? now.kills.find((x) => x.id === ev.id) : undefined;
     return { id: c.id, name: c.name, portrait: c.portrait, by: k?.by };
   });
-  // El botín solo lo ve el DM (los jugadores saben que lo hay, no qué es)
+  // El botín solo lo ve el DM
   const loot = foes.filter((c) => c.loot).map((c) => `${c.name}: ${[hasCoins(c.loot!.coins ?? {}) ? coinsText(c.loot!.coins ?? {}) : '', ...(c.loot!.items ?? []).map(itemLine)].filter(Boolean).join(', ')}`);
   return {
-    kind: 'victory', key: Date.now(), outcome, title: before.encounter.title, kills, xp: end.amount ?? 0, pcs: Math.max(1, pcs.length),
-    loot, lootCount: end.loot ?? 0, player: now.you.role === 'player' && pcs.some((c) => c.ownerId === now.you.id),
+    kind: 'victory', key: Date.now(), outcome, title: before.encounter.title, kills, loot,
   };
 }
 
@@ -111,9 +82,7 @@ export function BattleFeed() {
     if (begin && view.encounter.active) playSound(presentationFor(begin.id));
     const end = fresh.find((ev) => ev.kind === 'end');
     if (end && before) {
-      const scene = victoryScene(before, view, end);
-      // Los PX se ofrecen aunque no haya animaciones (el botón también está en «Fin del combate»)
-      if (scene.kind === 'victory' && scene.player && scene.xp > 0) useCombatXp.getState().offer(end.id, Math.floor(scene.xp / scene.pcs));
+      const scene = victoryScene(before, view);
       if (scene.kind === 'victory' && scene.outcome === 'win') playSound(victoryFor(end.id));
       if (level !== 'off') show(scene);
       return;
@@ -157,10 +126,8 @@ export function BattleSceneFx() {
   const level = useFxLevel();
   useEffect(() => {
     if (!scene) return;
-    // La presentación se va sola; la victoria se queda un rato para leerla (o hasta que se toque).
-    // Si el jugador tiene PX por sumar, se queda hasta que pulse «Continuar» (para no perderlos)
-    const keep = scene.kind === 'victory' && scene.player && scene.xp > 0;
-    const t = keep ? undefined : setTimeout(close, scene.kind === 'versus' ? 3600 : 12_000);
+    // La presentación se va sola; la victoria se queda un rato para leerla (o hasta que se toque)
+    const t = setTimeout(close, scene.kind === 'versus' ? 3600 : 12_000);
     try { navigator.vibrate?.(scene.kind === 'versus' ? [80, 60, 140] : scene.outcome === 'win' ? [40, 40, 40, 40, 160] : [200]); } catch { /* sin vibración */ }
     return () => clearTimeout(t);
   }, [scene, close]);
@@ -183,10 +150,9 @@ export function BattleSceneFx() {
 }
 
 function Victory({ scene, level, close }: { scene: Extract<BattleScene, { kind: 'victory' }>; level: string; close: () => void }) {
-  const share = Math.floor(scene.xp / scene.pcs);
   const big = scene.outcome === 'win' ? T('¡VICTORIA!', 'VICTORY!') : scene.outcome === 'lose' ? T('DERROTA…', 'DEFEAT…') : T('FIN DEL COMBATE', 'COMBAT OVER');
   return (
-    <div key={scene.key} className={`bs bs-victory ${scene.outcome} fx-${level}`} onClick={scene.player && scene.xp > 0 ? undefined : close} role="alert" aria-label={big}>
+    <div key={scene.key} className={`bs bs-victory ${scene.outcome} fx-${level}`} onClick={close} role="alert" aria-label={big}>
       {scene.outcome === 'win' && <div className="bs-rays" />}
       {scene.outcome === 'win' && level === 'full' && <div className="bs-confetti">{Array.from({ length: 26 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${0.4 + (i % 9) * 0.13}s`, ['--h' as string]: `${(i * 47) % 360}` }} />)}</div>}
       <div className="bs-card" onClick={(e) => e.stopPropagation()}>
@@ -203,13 +169,6 @@ function Victory({ scene, level, close }: { scene: Extract<BattleScene, { kind: 
                 </span>
               ))}
             </div>
-          </section>
-        )}
-        {scene.xp > 0 && (
-          <section className="bs-row" style={{ animationDelay: '1.1s' }}>
-            <h4>🏆 {scene.xp} {T('PX', 'XP')}</h4>
-            {scene.pcs > 1 && <p className="small">{T(`${share} PX para cada uno (${scene.pcs} personajes)`, `${share} XP each (${scene.pcs} characters)`)}</p>}
-            {scene.player && <CombatXpButton />}
           </section>
         )}
         {scene.loot.length > 0 && (
@@ -244,6 +203,6 @@ export function demoVictory(): BattleScene {
   return {
     kind: 'victory', key: Date.now(), outcome: 'win', title: T('Emboscada en el puente', 'Ambush at the bridge'),
     kills: DEMO_FOES.map((f, i) => ({ id: f.id, name: f.name, portrait: f.portrait, by: i === 1 ? 'Elora' : undefined })),
-    xp: 150, pcs: 2, loot: [], lootCount: 2, player: false,
+    loot: [],
   };
 }

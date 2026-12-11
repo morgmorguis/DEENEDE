@@ -22,7 +22,6 @@ import { AttacksEditor, CombatantSheetModal } from './CombatantSheet';
 import { PartyKills } from './PartyKills';
 import { PortraitImg, PortraitRow } from './Portrait';
 import { FxFloat, FxIcon } from './CombatFx';
-import { CombatXpButton } from './BattleScenes';
 import { TurnPanel, actionName } from './CombatActions';
 import { lastCombat, localNarrative, storyTranscript } from '../party/narrative';
 import { splitStory } from '../party/storyPrompt';
@@ -472,7 +471,6 @@ export function CombatReportModal({ view, onClose, ended }: { view: RoomView; on
   return (
     <Modal title={ended ? T('🏁 Fin del combate', '🏁 Combat over') : T('📜 Informe del combate', '📜 Combat report')} onClose={onClose}>
       {ended && <p className="small">{T('El combate ha terminado. Sigues conectado a la partida: vuelves a tu ficha y aquí tienes el registro completo.', 'The combat is over. You’re still connected to the game: you’re back on your sheet and here is the full log.')}</p>}
-      {ended && !dm && <div className="row"><CombatXpButton /></div>}
       <pre className="combat-report">{text}</pre>
       <div className="row wrap">
         {!dm && <button className="btn primary grow" disabled={saved} onClick={save}>📜 {saved ? (ended ? T('En tu diario → 🤝 Compartido conmigo', 'In your journal → 🤝 Shared with me') : T('Guardado', 'Saved')) : T('Guardar en mi diario', 'Save to my journal')}</button>}
@@ -710,7 +708,6 @@ function DifficultyBar({ view }: { view: RoomView }) {
   return (
     <div className={`difficulty ${d.level}`}>
       <b>⚖️ {T('Dificultad', 'Difficulty')}: {label}</b>
-      <span className="small">{d.xp} PX · {T('presupuesto', 'budget')} {T('baja', 'low')} {d.budget[0]} / {T('moderada', 'moderate')} {d.budget[1]} / {T('alta', 'high')} {d.budget[2]}</span>
       {d.unknown > 0 && <span className="small muted">{T(`${d.unknown} criatura(s) sin VD: ponlo tocándolas.`, `${d.unknown} creature(s) without CR: set it by tapping them.`)}</span>}
     </div>
   );

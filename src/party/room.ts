@@ -9,7 +9,6 @@ import { COMBAT_SCENES, isImageCategory, pickCombatScene } from './protocol';
 import { applyTable, isKnownNpcPortrait, markSession, normalizeTable, tableView } from './table';
 import { attacksNote, cleanAttacks } from './rosterAttacks';
 import { cleanPortrait, pickPortrait, suggestPortraits } from './portraits';
-import { xpForCr } from './difficulty';
 
 export interface StoredMember extends Member { token: string }
 
@@ -29,6 +28,8 @@ export interface Room {
   snapshots: Snapshot[];
   /** Se ha hecho algo en el turno actual */
   acted: boolean;
+  /** Cambios para la ficha de quien no estaba conectado (daño, curas…): se le mandan al volver */
+  pendingSheet?: Record<string, SheetOp[]>;
   /** Personajes que el DM tiene preparados (nunca se envían a los jugadores) */
   roster: RosterEntry[];
   /** Registro de oro y objetos dados por el DM */
@@ -59,6 +60,28 @@ export interface Room {
 
 export interface Effect { to: string; ops: SheetOp[] }
 export interface Result { room: Room; effects: Effect[]; error?: string }
+
+/**
+ * Reparte los cambios de ficha: devuelve los que se pueden mandar ya y guarda los de quien no está conectado
+ * (p. ej. con la pantalla del móvil apagada), para que no se pierdan: se le mandan al volver (`takePendingSheet`).
+ */
+export function routeEffects(room: Room, effects: Effect[], online: (memberId: string) => boolean): Effect[] {
+  const now: Effect[] = [];
+  for (const eff of effects) {
+    if (online(eff.to)) { now.push(eff); continue; }
+    if (!room.members.some((m) => m.id === eff.to)) continue;
+    room.pendingSheet ??= {};
+    room.pendingSheet[eff.to] = [...(room.pendingSheet[eff.to] ?? []), ...eff.ops].slice(-100);
+  }
+  return now;
+}
+
+/** Cambios de ficha guardados para alguien que acaba de volver (y se quitan) */
+export function takePendingSheet(room: Room, memberId: string): SheetOp[] {
+  const ops = room.pendingSheet?.[memberId] ?? [];
+  if (room.pendingSheet) delete room.pendingSheet[memberId];
+  return ops;
+}
 
 const MAX_LOG = 3000;
 const MAX_SNAPSHOTS = 40;
@@ -828,9 +851,8 @@ export function apply(room: Room, memberId: string, cmd: Command): Result {
       e.accepted = [];
       if (wasActive && !wasPrep) {
         // PX de los enemigos derrotados (según su VD) y cuántos dejan botín: para la pantalla de victoria
-        const xp = e.order.filter((c) => c.kind === 'monster' && c.hp === 0).reduce((s, c) => s + xpForCr(c.cr), 0);
         const loot = e.order.filter((c) => c.kind === 'monster' && c.loot).length;
-        pushLog(r, { kind: 'end', ...(xp ? { amount: xp } : {}), ...(loot ? { loot } : {}) });
+        pushLog(r, { kind: 'end', ...(loot ? { loot } : {}) });
         // Lo que llevaban los enemigos queda como botín para que el DM lo reparta
         for (const c of e.order) {
           if (c.kind !== 'monster' || !c.loot) continue;

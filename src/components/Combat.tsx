@@ -6,10 +6,11 @@ import { Pips, Section, useRoll } from './common';
 import { EffectPicker, SpellComp } from './Sheet';
 import { InitiativePrompt, InitiativeTracker, TurnPanel } from './Initiative';
 import { ExplainModal, longPress } from './InfoBubble';
-import { useFx } from './Transition';
 import { Consumables } from './Consumables';
 import { L, T } from '../i18n';
 import { MagicSummary } from './MagicSummary';
+import { useParty } from '../party/client';
+import { enterPractice } from './Practice';
 
 export function CombatTab() {
   const c = useChar();
@@ -20,9 +21,8 @@ export function CombatTab() {
   const [openAction, setOpenAction] = useState<string | null>(null);
   const [initPrompt, setInitPrompt] = useState(false);
   const [spellInfo, setSpellInfo] = useState<string | null>(null);
-  const startCombat = useStore((s) => s.startCombat);
-  const play = useFx((s) => s.play);
   const endCombat = useStore((s) => s.endCombat);
+  const inGame = useParty((s) => !!s.conn);
   const endTurn = useStore((s) => s.endTurn);
   const spd = speed(c);
   const ac = armorClass(c);
@@ -40,9 +40,13 @@ export function CombatTab() {
         <div className="empty-combat">
           <div className="big-emoji">⚔️</div>
           <h2>{T('Modo combate', 'Combat mode')}</h2>
-          <p className="muted">{T('Controla tu acción, acción adicional, reacción y movimiento cada ronda, la vida de compañeros y enemigos y lo que hace cada uno en su turno.', 'Track your action, bonus action, reaction and movement each round, your allies’ and enemies’ HP and what each one does on their turn.')}</p>
-          <button className="btn primary big" onClick={() => { play('combat'); startCombat(); setTimeout(() => setInitPrompt(true), 2400); }}>{T('¡Empezar combate!', 'Start combat!')}</button>
-          <p className="hint">{T('Te preguntaré tu tirada de iniciativa; podrás añadir compañeros y enemigos y ordenar los turnos.', 'I’ll ask for your initiative roll; you can add allies and enemies and order the turns.')}</p>
+          <p className="muted">{T('El combate lo empieza el DM desde su pantalla. Cuando lo lance, te llegará el aviso y aquí verás los turnos, tus acciones y la vida de todos.', 'The DM starts combat from their screen. When they launch it you’ll get a notice, and here you’ll see the turns, your actions and everyone’s HP.')}</p>
+          {inGame ? (
+            <p className="hint">{T('Para probar el combate a solas (🧪 Modo prueba), sal antes de la partida.', 'To try combat on your own (🧪 Practice mode), leave the game first.')}</p>
+          ) : (<>
+            <button className="btn primary big" onClick={enterPractice}>🧪 {T('Modo prueba', 'Practice mode')}</button>
+            <p className="hint">{T('Un combate de mentira en este dispositivo, igual que el de una partida: puedes hacer de jugador o de DM. Al salir, tu ficha vuelve a como estaba.', 'A pretend fight on this device, just like in a game: you can play as the player or as the DM. When you leave, your sheet goes back to how it was.')}</p>
+          </>)}
         </div>
       </div>
     );

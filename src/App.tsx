@@ -1,3 +1,5 @@
+import { PracticeBar, usePracticeOn } from './components/Practice';
+import { isPractice } from './party/practice';
 import { useEffect, useRef, useState } from 'react';
 import { useChar, useStore } from './store';
 import { HpBar } from './components/Hp';
@@ -66,9 +68,11 @@ export default function App() {
   const partyCode = useParty((s) => s.view?.code);
   const joinedAt = useParty((s) => s.joinedAt);
   const role = useParty((s) => s.role);
+  const practiceOn = usePracticeOn((s) => s.on);
   // Conexión discreta: al unirte fuera de combate vuelves a tu ficha; la app solo te interrumpe si el DM hace algo
   useEffect(() => {
-    if (!joinedAt || role !== 'player' || sharedCombat) return;
+    // En el 🧪 modo prueba no hace falta (se entra y se cambia de papel a menudo)
+    if (!joinedAt || role !== 'player' || sharedCombat || isPractice(useParty.getState().conn?.url)) return;
     const t = window.setTimeout(() => {
       setTab((cur) => (cur === 'party' ? 'sheet' : cur));
       useStore.getState().showToast(T('🟢 Conectado a la partida', '🟢 Connected to the game'), [
@@ -88,11 +92,16 @@ export default function App() {
 
   // El DM lanza el combate: a él le lleva a su pestaña; al jugador le llega el aviso (al aceptarlo, «¡COMBATE!»).
   // «¡A LUCHAR!» cuando todos están listos. Al terminar, el jugador vuelve a su ficha con el informe del combate.
-  const prev = useRef<{ active: boolean; phase?: string } | null>(null);
+  const prev = useRef<{ active: boolean; phase?: string; dm: boolean } | null>(null);
+  const hasView = !!view;
   useEffect(() => {
+    // Mientras se (re)conecta no hay vista: no es que el combate haya terminado
+    if (!hasView) return;
     const before = prev.current;
-    prev.current = { active: sharedCombat, phase: sharedPhase };
+    prev.current = { active: sharedCombat, phase: sharedPhase, dm: dmMode };
     if (!before) return;
+    // Ha cambiado de papel (🧪 modo prueba: jugador ↔ DM): solo se le lleva a su pestaña de combate
+    if (before.dm !== dmMode) { if (sharedCombat) setTab(dmMode ? 'dmcombat' : 'combat'); return; }
     if (sharedCombat && !before.active) {
       setEndReport(false);
       if (dmMode) { play('combat', undefined, T('Esperando a que los jugadores acepten', 'Waiting for the players to accept')); setTab('dmcombat'); }
@@ -108,7 +117,7 @@ export default function App() {
       if (!dmMode) setTab('combat');
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sharedCombat, sharedPhase, play, dmMode]);
+  }, [sharedCombat, sharedPhase, play, dmMode, hasView]);
   const accepted = () => {
     play('combat', undefined, T('Revisa tu estado y pulsa «Listo»', 'Check your status and tap “Ready”'));
     setTab('combat');
@@ -158,7 +167,8 @@ export default function App() {
 
   return (
     <div className={`app ${inCombat ? 'in-combat' : ''}`} key={lang}>
-      <header className="topbar">
+      <header className={`topbar ${practiceOn ? 'with-practice' : ''}`}>
+        <PracticeBar />
         {dmMode ? (
           <div className="topbar-row dm-top">
             <b><img className="ico dm-ico" src="icon-dm-192.png" alt="" /> DM</b>

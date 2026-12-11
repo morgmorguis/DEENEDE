@@ -3,6 +3,14 @@
 Todos los cambios de la app, del más reciente al más antiguo. Las versiones siguen el orden en que se
 publicaron los APK en GitHub Actions.
 
+## 0.37.0 · dic 2026 — Modo prueba del combate y sin PX
+
+**Combate**
+- **🧪 Modo prueba** (pestaña Combate del jugador, sin estar en una partida): un combate de mentira en el propio dispositivo, **igual que el de una partida** (aviso, antesala, «VS», tus acciones con **Impacta / He fallado / 💥 20 natural**, animaciones, sonidos y fin del combate). Arriba, una barra para **hacer de jugador o de DM** (añadir enemigos, que te ataquen, pasar turnos, terminar) y **Salir**: se borra la partida de prueba y **tu ficha vuelve a como estaba** antes de entrar. No usa ningún servidor ni la nube.
+- **El jugador ya no puede empezar un combate**: lo lanza el DM desde su pantalla. (Desaparece el combate en solitario antiguo, que solo pedía el daño.)
+- **Sin PX por combate**: ni en la pantalla de victoria, ni en «🏁 Fin del combate», ni en la dificultad del encuentro (que sigue diciendo si es baja, moderada, alta o mortal).
+- **El daño o las curas que te hace el DM mientras tu móvil está desconectado** (pantalla apagada…) **ya no se pierden**: te llegan a la ficha en cuanto vuelves.
+
 ## 0.36.0 · dic 2026 — Animaciones del combate y subida de nivel por clase
 
 **Combate**

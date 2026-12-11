@@ -49,7 +49,7 @@ Una línea por archivo: tamaño, para qué sirve (su primer comentario) y qué e
 ## server/
 
 - `app.ts` 3 KB — «Di en Di» para Windows (jugadores): sirve la app solo para este PC y la abre en una ventana propia (Microsoft Edge en modo aplicación). Las fichas se…
-- `index.ts` 45 KB ⚠️ — Servidor de partida de «Di en Di»: se ejecuta en el PC del DM (una partida) o en la nube (la principal y las que piden los PC). Sirve la app web y mantiene…
+- `index.ts` 44 KB ⚠️ — Servidor de partida de «Di en Di»: se ejecuta en el PC del DM (una partida) o en la nube (la principal y las que piden los PC). Sirve la app web y mantiene…
 - `relay.ts` 12 KB — Puente con la nube: el servidor del PC del DM se conecta al de la nube (RelayHost) y la nube (RelayHub) le pasa los jugadores que entran con su código. · exporta: HostState, RelayStatus, RelayHub, CloudConfig, RelayPeer, resolveCloud, RelayHost
 - `story.ts` 3 KB — Resumen del combate con la IA local del PC del DM: el modelo «Qwen libre» de IA Local (Ollama). Así no se gasta nada en Claude. Solo funciona en el servidor… · exporta: localAiModel, LocalStoryError, localStory
 
@@ -59,7 +59,7 @@ Una línea por archivo: tamaño, para qué sirve (su primer comentario) y qué e
 
 ## src/
 
-- `App.tsx` 14 KB · exporta: App
+- `App.tsx` 15 KB · exporta: App
 - `ai.ts` 23 KB — Integración opcional con Claude: interpretar frases libres, convertir transcripciones en crónica e importar fichas desde fotos o documentos. La clave la… · exporta: describeError, interpretWithClaude, narrateWithClaude, narrateCombatWithClaude, recapWithClaude, narrateOffline, SHEET_SCHEMA, ImportedSheet, ImportBlock, importWithClaude, translateLongTexts
 - `backup.ts` 8 KB — Archivo de guardado: fichas (con sus notas, categorías, objetos y monedas), su historial, las plantillas de objetos y los botines preparados del DM, en un… · exporta: BACKUP_KIND, BackupExtras, BackupFile, platformName, buildBackup, parseBackup, APP_VERSION, newerThanApp, mergeCharacters, backupFileName, saveBackupFile, exportEverything
 - `config.ts` 1 KB · exporta: DEFAULT_MODEL
@@ -82,7 +82,7 @@ Una línea por archivo: tamaño, para qué sirve (su primer comentario) y qué e
 - `Available.tsx` 10 KB — Lista de lo que tu personaje puede añadir sin tener que escribirlo: conjuros de las listas de sus clases y de un nivel que pueda lanzar (más los de su… · exporta: AvailablePicker, FeatureCounter
 - `Avatar.tsx` 10 KB — Editor de personaje: cara, cuerpo, pelo, ropaje de su clase y fondo, cada uno con sus colores. Dibuja al personaje de cuerpo entero estilo fantasía oscura… · exporta: AvatarTab
 - `Backup.tsx` 9 KB — Ajustes → Copia de seguridad: exportar fichas y notas a un archivo y recuperarlas más tarde. · exporta: BackupSection
-- `BattleScenes.tsx` 14 KB — Pantallas grandes del combate compartido: la presentación «VS» cuando empiezan los turnos (el grupo a un lado, los enemigos al otro y el nombre del… · exporta: BattleScene, useCombatXp, CombatXpButton, useBattleScene, versusScene, victoryScene, BattleFeed, BattleSceneFx, demoVersus, demoVictory
+- `BattleScenes.tsx` 11 KB — Pantallas grandes del combate compartido: la presentación «VS» cuando empiezan los turnos (el grupo a un lado, los enemigos al otro y el nombre del… · exporta: BattleScene, useBattleScene, versusScene, victoryScene, BattleFeed, BattleSceneFx, demoVersus, demoVictory
 - `Campaign.tsx` 17 KB — Campaña: tablón de misiones y personajes no jugadores (el DM decide qué ven los jugadores) y el resumen «En la sesión anterior…» que el DM prepara (sin IA o… · exporta: DmCampaignTab, CampaignBoard, RecapNotifier
 - `Combat.tsx` 12 KB · exporta: CombatTab
 - `CombatActions.tsx` 30 KB — Turno en el combate compartido con las acciones de las reglas 2024: atacar (con arma, sin armas, agarrar, empujar), magia, correr, destrabarse, esquivar,… · exporta: TURN_ACTIONS, REACTIONS, actionName, TargetChip, TurnPanel
@@ -111,9 +111,10 @@ Una línea por archivo: tamaño, para qué sirve (su primer comentario) y qué e
 - `Manual.tsx` 1 KB — Manual de la app (la guía ilustrada) dentro de una ventana a pantalla completa. · exporta: ManualViewer
 - `Notes.tsx` 29 KB · exporta: openNotesAt, NotesDrawer
 - `OriginPicker.tsx` 12 KB — «Origen y habilidades»: elecciones de nivel 1 según trasfondo, clase y especie. Solo muestra lo que se puede escoger, avisa cuando dos fuentes dan la misma… · exporta: OriginPicker
-- `Party.tsx` 110 KB ⚠️ — Pestaña «Partida»: unirse a la partida del DM, ver la party, jugar el combate compartido por turnos, consultar el registro y (si eres el DM) organizarlo… · exporta: ENEMY_COLORS, StateBadge, isDmEntry, DmLogin, logLine, MiniLog, combatReport, saveCombatReport, CombatReportModal, TurnBanner, setPrepFocus, EncounterInvite… (+4)
+- `Party.tsx` 111 KB ⚠️ — Pestaña «Partida»: unirse a la partida del DM, ver la party, jugar el combate compartido por turnos, consultar el registro y (si eres el DM) organizarlo… · exporta: ENEMY_COLORS, StateBadge, isDmEntry, DmLogin, logLine, MiniLog, combatReport, saveCombatReport, CombatReportModal, TurnBanner, setPrepFocus, EncounterInvite… (+4)
 - `PartyKills.tsx` 2 KB — Kill count del grupo a la vista de todos: un apartado por personaje (jugadores y aliados, como Boblin) con su total y sus bajas. · exporta: PartyKills
 - `Portrait.tsx` 15 KB — Retrato de un enemigo en la bolita del combate (normal o herido) y selector del DM: sugeridos, biblioteca por raza → papel o criatura, al azar, y retratos… · exporta: PortraitImg, CustomPortrait, PortraitPicker, PortraitButton, PortraitRow
+- `Practice.tsx` 4 KB — 🧪 Modo prueba: botón para entrar (pestaña Combate del jugador, sin partida) y barra para hacer de jugador o de DM y para salir. Al salir, la ficha vuelve a… · exporta: usePracticeOn, enterPractice, PracticeBar
 - `Rolls.tsx` 17 KB — Tiradas de la mesa: el DM pide tiradas (salvación, habilidad o característica, con CD y en secreto si quiere) y tira sus dados; al jugador le sale el aviso… · exporta: RollAskForm, DmRollsSection, RollLog, RollPrompt, PendingRolls
 - `Rules.tsx` 6 KB · exporta: RulesTab
 - `Settings.tsx` 25 KB · exporta: SettingsTab
@@ -143,7 +144,7 @@ Una línea por archivo: tamaño, para qué sirve (su primer comentario) y qué e
 
 ## src/party/
 
-- `client.ts` 42 KB ⚠️ — Conexión de la app con el servidor de partida: estado en tiempo real, reconexión automática, envío del resumen de tu ficha y aplicación en tu ficha de lo… · exporta: PartyConn, wsUrl, httpBase, ERRORS, applyGift, receiveGift, giftLines, summaryOf, askLocalStory, wakeCloud, addSharedNotes, useParty… (+10)
+- `client.ts` 43 KB ⚠️ — Conexión de la app con el servidor de partida: estado en tiempo real, reconexión automática, envío del resumen de tu ficha y aplicación en tu ficha de lo… · exporta: PartyConn, wsUrl, httpBase, ERRORS, applyGift, receiveGift, giftLines, summaryOf, askLocalStory, wakeCloud, addSharedNotes, useParty… (+10)
 - `combatAttacks.ts` 3 KB — Ataques de los enemigos y aliados del DM en el combate: los que les pone el DM, los escritos en sus cajas de ataque y el del bestiario. · exporta: damageTypeOf, parseAttack, attackText, combatAttacks
 - `combatFx.ts` 3 KB — Efectos del combate: qué hay que animar a partir de lo nuevo del registro y de los cambios de estado de cada criatura. Lo calcula cada pantalla (DM,… · exporta: CombatFxKind, CombatFxEvent, CombatFxMemo, newCombatFxMemo, diffCombatFx
 - `difficulty.ts` 2 KB — Dificultad del encuentro (Dungeon Master’s Guide 2024): presupuesto de PX por personaje según su nivel (baja, moderada, alta) frente a la suma de PX de los… · exporta: xpForCr, Difficulty, encounterDifficulty
@@ -157,10 +158,11 @@ Una línea por archivo: tamaño, para qué sirve (su primer comentario) y qué e
 - `phrases.ts` 5 KB — Frases para el aviso de «¡Comienza un encuentro!»: sale una al azar cada vez que el DM lanza un combate. · exporta: COMBAT_PHRASES, randomCombatPhrase
 - `portraitIds.ts` 16 KB — Ids de los retratos de enemigos de public/retratos (generado por scripts/arte/retratos_app.py; no editar a mano) · exporta: PORTRAIT_IDS
 - `portraits.ts` 18 KB — Retratos de enemigos para la bolita del combate: catálogo por raza → papel y por criatura, sugerencia según el monstruo del bestiario o el nombre, elección… · exporta: Tr, PORTRAIT_RACES, PORTRAIT_ROLES, PORTRAIT_GROUPS, PORTRAIT_KINDS, PORTRAIT_SET, portraitParts, portraitsWith, portraitTree, portraitLabel, suggestPortraits, pickPortrait… (+5)
+- `practice.ts` 7 KB — 🧪 Modo prueba: una partida de mentira que vive en el propio dispositivo, con el combate de verdad (aviso, antesala, «VS», acciones, sonidos, victoria…).… · exporta: PRACTICE_URL, isPractice, practiceActive, practiceInfo, practiceBackup, startPractice, endPractice, PracticeSocket
 - `protocol.ts` 24 KB — Protocolo de la partida compartida (modo party): tipos que comparten la app y el servidor. · exporta: Role, CombatantKind, PcSummary, IMAGE_CATEGORIES, ImageCategory, isImageCategory, SharedImage, Chronicle, RoomSettings, TimedCondition, Counter, Member… (+37)
 - `recap.ts` 5 KB — «En la sesión anterior…»: junta lo que pasó en la última sesión (combates, bajas, crónicas, botín, misiones y PNJ) para que el DM lo comparta al empezar la… · exporta: lastSessionRange, RecapMaterial, recapMaterial, recapIsEmpty, localRecap, recapTranscript
 - `rolls.ts` 5 KB — Tiradas que pide el DM: nombre de la tirada, bonificador del personaje, tirarla con la app o con el dado físico, y el registro de tiradas del grupo… · exporta: askLabel, askKind, askBonus, askContext, rollAsk, manualAsk, RollLine, rollLines, beats, pendingAsks
-- `room.ts` 55 KB ⚠️ — Lógica de la partida compartida. Funciones puras: el servidor guarda una `Room`, le aplica los comandos de cada cliente y envía a cada uno solo lo que puede… · exporta: StoredMember, Room, Effect, Result, cleanMods, cleanGift, cleanLoot, rid, newCode, enterError, canEnter, createRoom… (+17)
+- `room.ts` 56 KB ⚠️ — Lógica de la partida compartida. Funciones puras: el servidor guarda una `Room`, le aplica los comandos de cada cliente y envía a cada uno solo lo que puede… · exporta: StoredMember, Room, Effect, Result, routeEffects, takePendingSheet, cleanMods, cleanGift, cleanLoot, rid, newCode, enterError… (+19)
 - `rosterAttacks.ts` 2 KB — Ataques de los personajes preparados del DM: se guardan como texto, un ataque por línea (compatible con lo antiguo). · exporta: splitAttacks, joinAttacks, attacksNote, cleanAttacks
 - `storyPrompt.ts` 4 KB — Instrucciones para que una IA cuente un combate como una historia corta y sin números. Las usan la versión con Claude (en la app) y la IA local del PC del… · exporta: StoryScene, StoryLang, storyPrompt, splitStory
 - `table.ts` 11 KB — Mesa del DM: tiradas que pide a los jugadores, sus propias tiradas, tablón de misiones y PNJ, tienda e Inspiración heroica. Funciones puras que usa… · exporta: TableResult, normalizeTable, cleanAsk, applyTable, markSession, tableView, isKnownNpcPortrait
@@ -213,6 +215,7 @@ Una línea por archivo: tamaño, para qué sirve (su primer comentario) y qué e
 - `src/party/__tests__/lanCode.test.ts`
 - `src/party/__tests__/narrative.test.ts`
 - `src/party/__tests__/portraits.test.ts`
+- `src/party/__tests__/practice.test.ts`
 - `src/party/__tests__/recap.test.ts`
 - `src/party/__tests__/room.test.ts`
 - `src/party/__tests__/rosterAttacks.test.ts`

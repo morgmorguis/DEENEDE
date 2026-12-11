@@ -9,7 +9,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { exec } from 'node:child_process';
 import { WebSocketServer } from 'ws';
-import { apply, CAMPAIGN_KIND, canEnter, canFetchImage, createRoom, enterError, exportCampaign, importCampaign, join, newCode, normalizeRoom, rid, setOnline, viewFor, type Room } from '../src/party/room';
+import { apply, CAMPAIGN_KIND, canEnter, canFetchImage, createRoom, enterError, exportCampaign, importCampaign, join, newCode, normalizeRoom, rid, routeEffects, setOnline, takePendingSheet, viewFor, type Room } from '../src/party/room';
 import { CLOUD_SERVER, type ClientMessage, type Command as ClientCommand, type NetView, type ServerMessage } from '../src/party/protocol';
 import { isLanIp, lanAddress, lanCode } from '../src/party/lanCode';
 import { RelayHost, RelayHub, resolveCloud, type CloudConfig } from './relay';
@@ -599,6 +599,9 @@ function handleMessage(ws: Peer, data: string) {
     peerGame.set(ws, g);
     touch(g);
     send(ws, { t: 'welcome', id: j.member.id, token: j.member.token, role: j.member.role });
+    // Lo que le pasó a su ficha mientras no estaba (daño, curas…)
+    const pending = takePendingSheet(g.room, j.member.id);
+    if (pending.length) send(ws, { t: 'sheet', ops: pending });
     console.log(`→ ${j.member.role === 'dm' ? 'DM' : 'Jugador'} conectado: ${j.member.name}${g.extra ? ` (partida ${g.id})` : ''}`);
     save(g);
     broadcast(g);
@@ -678,7 +681,9 @@ function commit(g: Game, id: string, cmd: ClientCommand, ws?: Peer) {
     if (g === main && g.room.mode === 'local') g.room.code = localCode() ?? g.room.code;
     else uniqueCode(g);
   }
-  for (const eff of r.effects) for (const [w, mid] of g.clients) if (mid === eff.to) send(w, { t: 'sheet', ops: eff.ops });
+  // A quien no está conectado (pantalla apagada…) se le guardan para cuando vuelva
+  const online = new Set(g.clients.values());
+  for (const eff of routeEffects(g.room, r.effects, (mid) => online.has(mid))) for (const [w, mid] of g.clients) if (mid === eff.to) send(w, { t: 'sheet', ops: eff.ops });
   // Sesión nueva o partida cerrada: a quien ya no está en la partida se le avisa y se le desconecta
   for (const [w, mid] of g.clients) {
     if (g.room.members.some((m) => m.id === mid)) continue;

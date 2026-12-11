@@ -14,6 +14,7 @@ import { placeReceived, wearable } from '../rules/stash';
 import { abilityScores, setEquipped } from '../rules/gear';
 import { categoryIcon } from '../imageCategories';
 import { backupNow, isMyGame, patchGame, scheduleBackup } from './myGames';
+import { isPractice, PracticeSocket } from './practice';
 import { hitDiceText } from '../rules/multiclass';
 import { uid } from '../rules/factory';
 import { backupFileName, buildBackup, parseBackup, saveBackupFile } from '../backup';
@@ -472,10 +473,14 @@ export const useParty = create<PartyState>((set, get) => {
   const open = () => {
     const conn = get().conn;
     if (!conn) return;
-    let url: string;
-    try { url = wsUrl(conn.url); } catch { set({ status: 'off', error: T('La dirección no es válida.', 'The address isn’t valid.') }); return; }
+    const practice = isPractice(conn.url);
+    let url = '';
+    if (!practice) {
+      try { url = wsUrl(conn.url); } catch { set({ status: 'off', error: T('La dirección no es válida.', 'The address isn’t valid.') }); return; }
+    }
     set({ status: attempts ? 'retrying' : 'connecting' });
-    const sock = new WebSocket(url);
+    // 🧪 Modo prueba: la partida vive en este dispositivo (mismos mensajes que con el servidor)
+    const sock = practice ? (new PracticeSocket() as unknown as WebSocket) : new WebSocket(url);
     ws = sock;
     sock.onopen = () => {
       attempts = 0;
@@ -487,7 +492,7 @@ export const useParty = create<PartyState>((set, get) => {
       if (msg.t === 'welcome') {
         const next = { ...get().conn!, token: msg.token, characterId: get().conn?.characterId ?? useStore.getState().activeId };
         saveConn(next);
-        rememberServer(next.url);
+        if (!practice) rememberServer(next.url);
         set({ conn: next, role: msg.role, status: 'online', error: null, ...(freshJoin ? { joinedAt: Date.now() } : {}) });
         freshJoin = false;
         missingTries = 0;
@@ -500,7 +505,7 @@ export const useParty = create<PartyState>((set, get) => {
         set({ view: msg.view });
         // El DM en una partida que creó desde esta app: copia en el dispositivo por si la nube la borra
         const cc = get().conn;
-        if (msg.view.you.role === 'dm' && cc?.dmKey) { scheduleBackup(cc.url, cc.dmKey); patchGame(cc.dmKey, { code: msg.view.code }); }
+        if (msg.view.you.role === 'dm' && cc?.dmKey && !practice) { scheduleBackup(cc.url, cc.dmKey); patchGame(cc.dmKey, { code: msg.view.code }); }
         reconcileKills(msg.view);
         reconcileGifts(msg.view);
         reconcileShared(msg.view);
@@ -563,7 +568,7 @@ export const useParty = create<PartyState>((set, get) => {
       freshJoin = true;
       set({ conn: c, error: null, view: null, role: null, status: 'connecting' });
       // Una dirección corta (p. ej. https://di-en-di.web.app) dice cuál es el servidor de verdad
-      void resolveServer(c.url).then((real) => {
+      void (isPractice(c.url) ? Promise.resolve(null) : resolveServer(c.url)).then((real) => {
         if (get().conn !== c) return; // ha salido o se ha conectado a otra mientras tanto
         if (real && real !== c.url) {
           const next = { ...c, url: real };
@@ -576,7 +581,7 @@ export const useParty = create<PartyState>((set, get) => {
     leave: () => {
       if (retryTimer) clearTimeout(retryTimer);
       const was = get().conn;
-      if (was?.dmKey && get().status === 'online' && isMyGame(was.dmKey)) void backupNow(was.url, was.dmKey);
+      if (was?.dmKey && !isPractice(was.url) && get().status === 'online' && isMyGame(was.dmKey)) void backupNow(was.url, was.dmKey);
       unsubSheet?.();
       unsubSheet = null;
       const s = ws;

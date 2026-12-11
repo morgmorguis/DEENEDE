@@ -1872,3 +1872,12 @@ html.fx-quake .party-order, html.fx-quake .tv-order { animation: fx-quake .45s e
 .lvf-card span { font-size: .9rem; color: #eee; }
 .lvf-go { margin-top: 8px; min-width: 50%; animation: bs-rise .4s ease-out backwards; }
 @media (prefers-reduced-motion: reduce) { .lvf, .lvf * { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; } .lvf-motes { display: none; } }
+
+/* 🧪 Modo prueba */
+.practice-bar { display: flex; align-items: center; gap: 10px; padding: 6px 10px; margin: -4px -4px 6px; border-radius: 10px; background: repeating-linear-gradient(135deg, rgba(224, 166, 74, .18) 0 10px, rgba(224, 166, 74, .08) 10px 20px); border: 1px dashed rgba(224, 166, 74, .7); font-size: .92em; }
+.practice-bar b { white-space: nowrap; }
+.practice-roles { display: flex; flex: 1; gap: 4px; justify-content: center; }
+.practice-roles button { padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(224, 166, 74, .6); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.practice-roles button.on { background: rgba(224, 166, 74, .85); color: #1b1410; font-weight: 600; }
+/* La barra del modo prueba queda por encima de los avisos (para poder salir siempre) */
+.topbar.with-practice { z-index: 75; }

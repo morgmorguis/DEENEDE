@@ -206,7 +206,7 @@ No uses `npx cap open android`: abre Android Studio y se queda esperando.
   'off' también apaga TransitionFx). Efectos de las bolitas: `src/party/combatFx.ts` (puro: diff del registro y de los estados)
   + `src/components/CombatFx.tsx` (`CombatFxFeed` en App, `FxIcon` dentro del círculo, `FxFloat` para números y sellos).
   «VS» y victoria: `src/components/BattleScenes.tsx` (`BattleFeed` mira los eventos `begin` y `end` del registro; `end` lleva
-  `amount` = PX de los monstruos con 0 PG y `loot` = cuántos dejan botín). Subida de nivel: `src/components/LevelUpFx.tsx`
+  `loot` = cuántos dejan botín). **Sin PX por combate** (0.37.0, decisión del usuario: su campaña no los reparte; no los vuelvas a poner). Subida de nivel: `src/components/LevelUpFx.tsx`
   (color y símbolo por clase en `CLASS_LOOK`, fondos `public/fondos-clase/<clase>.webp` de `scripts/arte/fondos_clase.py`).
   El contador usa setInterval: requestAnimationFrame se para con la ventana en segundo plano.
   Sonidos (0.36.0): `src/sound.ts` (Web Audio; `playSound`, `playCombatSounds` desde CombatFxFeed, `presentationFor(id del
@@ -216,4 +216,10 @@ No uses `npx cap open android`: abre Android Studio y se queda esperando.
   salida/escuchar*.html). Quiere sonido realista de cine, nada de videojuego/cartoon y sin voces (salvo la victoria:
   ahí quiere algo de «videojuego», como al cumplir un objetivo). Nunca metas un sonido que no haya escuchado y aprobado.
   Victoria = 119/120/122, subir de nivel = 136 (suena desde useLevelUpFx.play; no es «de combate»). La derrota va SIN sonido (lo decidió el usuario).
+- 🧪 Modo prueba (0.37.0): el jugador NO puede empezar combates (solo el DM). En la pestaña Combate, sin partida, «Modo prueba»
+  monta una partida en el dispositivo: `src/party/practice.ts` (`PracticeSocket` hace de WebSocket y usa room.ts igual que
+  el servidor; partida en localStorage `dnd.practice`, url `prueba:`; encuentro de ejemplo goblin + lobo lanzado al llegar el
+  primer resumen) y `src/components/Practice.tsx` (barra Jugador/DM/Salir en el topbar; al salir se restaura la ficha guardada).
+  Cambios de ficha para quien no está conectado: `routeEffects` los guarda en `room.pendingSheet` y `takePendingSheet` se los
+  manda tras el `welcome` (servidor y modo prueba).
 - Ideas o tareas pendientes: apúntalas aquí.
