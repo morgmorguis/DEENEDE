@@ -131,6 +131,8 @@ function ActionFlow({ view, actor, action, reaction, onClose }: { view: RoomView
   const [targets, setTargets] = useState<string[]>([]);
   const [roll, setRoll] = useState('');
   const [natural, setNatural] = useState<number | null>(null);
+  /** «20 natural» marcado a mano (dados de verdad): no se borra al escribir el total */
+  const [nat20, setNat20] = useState(false);
   const [rollLines, setRollLines] = useState<string[]>([]);
   const [outcome, setOutcome] = useState<'hit' | 'miss' | 'heal' | 'effect' | null>(action.flow === 'heal' ? 'heal' : null);
   const [amount, setAmount] = useState('');
@@ -162,6 +164,7 @@ function ActionFlow({ view, actor, action, reaction, onClose }: { view: RoomView
   };
 
   const rollAttack = () => {
+    setNat20(false);
     if (isPc) {
       const res = rollD20(c, { kind: 'attack' }, atkBonus, weaponLabel ?? spell ?? '');
       setRoll(String(res.total)); setNatural(res.natural); setRollLines(res.lines);
@@ -171,7 +174,7 @@ function ActionFlow({ view, actor, action, reaction, onClose }: { view: RoomView
       setRoll(String(res.total)); setNatural(res.total - atkBonus); setRollLines([res.text]);
     }
   };
-  const crit = natural === 20;
+  const crit = natural === 20 || nat20;
   const rollDice = () => { if (!dmgDice || dmgDice === '+0') return null; const res = rollExpr(crit && outcome !== 'heal' ? critDice(dmgDice) : dmgDice); return { total: Math.max(0, res.total), text: res.text }; };
   const rollDamage = () => { const res = rollDice(); if (!res) return; setAmount(String(res.total)); setRollLines((l) => [...l, `${outcome === 'heal' ? T('Curación', 'Healing') : T('Daño', 'Damage')}: ${res.text} = ${res.total}`]); };
   const target = (id: string) => view.encounter.order.find((x) => x.id === id);
@@ -306,6 +309,10 @@ function ActionFlow({ view, actor, action, reaction, onClose }: { view: RoomView
         <div className="row wrap">
           <input className="grow" type="number" inputMode="numeric" placeholder={flow === 'contest' ? T('Tirada (opcional)', 'Roll (optional)') : T('Tirada de ataque (total)', 'Attack roll (total)')} value={roll} onChange={(e) => { setRoll(e.target.value); setNatural(null); }} />
           {canRollAtk && <button className="btn" onClick={rollAttack}>🎲 {flow === 'magic' ? T('Ataque de conjuro', 'Spell attack') : T('Tirar', 'Roll')} {fmt(atkBonus)}</button>}
+          {flow !== 'contest' && (
+            <button className={`btn ${crit ? 'primary' : ''}`} aria-pressed={crit} title={T('Con dados de verdad: márcalo si en el d20 salió un 20', 'With real dice: mark it if the d20 showed a 20')}
+              onClick={() => { if (crit) { setNat20(false); setNatural(null); } else { setNat20(true); if (outcome !== 'heal') setOutcome('hit'); } }}>💥 {T('20 natural', 'Natural 20')}</button>
+          )}
         </div>
       )}
       {rollLines.length > 0 && <div className="roll-lines">{rollLines.map((l, i) => <div key={i} className="small">{l}</div>)}</div>}

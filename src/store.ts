@@ -37,7 +37,17 @@ export interface Settings {
   lootBundles?: LootBundle[];
   /** Estilo visual: classic = pósteres dark fantasy y transiciones actuales; retro = pixel art 16-bit */
   design?: Design;
+  /** Animaciones: completas (temblores, chispas…), sencillas (solo números y destellos) o ninguna */
+  fx?: FxLevel;
+  /** Todo el sonido (por defecto activado) */
+  sound?: boolean;
+  /** Sonidos del combate: golpes, críticos, fallos, curas, caídas, tu turno y la presentación (por defecto activados) */
+  combatSound?: boolean;
+  /** Volumen de 0 a 1 (por defecto 0,8) */
+  volume?: number;
 }
+
+export type FxLevel = 'full' | 'simple' | 'off';
 
 /** classic: pixel art detallado · retro: 16 bits con interfaz y transiciones de RPG · poster: pósteres pintados */
 export type Design = 'classic' | 'retro' | 'poster';

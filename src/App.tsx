@@ -20,12 +20,16 @@ import { RollPrompt } from './components/Rolls';
 import { ImageNotifier } from './components/Images';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { TransitionFx, useFx } from './components/Transition';
+import { CombatFxFeed } from './components/CombatFx';
+import { BattleFeed, BattleSceneFx } from './components/BattleScenes';
+import { LevelUpFx } from './components/LevelUpFx';
 import { ConfirmHost } from './components/Confirm';
 import { AvatarTab } from './components/Avatar';
 import { useAvatarEditor } from './features';
 import { resumeParty, useParty } from './party/client';
 import { L, T, setLang } from './i18n';
 import { applyScene, setDmIcon } from './scenes';
+import { installAudioUnlock } from './sound';
 
 type Tab = 'sheet' | 'avatar' | 'combat' | 'party' | 'dmcombat' | 'group' | 'campaign' | 'roster' | 'treasure' | 'assistant' | 'rules' | 'settings';
 
@@ -40,6 +44,8 @@ export default function App() {
   // Al abrir un enlace de la partida (?join= / ?dm=) se va directo a «Partida»
   const [tab, setTab] = useState<Tab>(() => (/[?&](join|dm|view)=/.test(window.location.search) ? 'party' : 'sheet'));
   useEffect(() => { resumeParty(); }, []);
+  // Los navegadores no dejan sonar nada hasta el primer toque
+  useEffect(() => installAudioUnlock(), []);
   // Otras pantallas pueden pedir cambiar de pestaña (p. ej. «Ir a la pestaña Combate»)
   useEffect(() => {
     const go = (ev: Event) => setTab((ev as CustomEvent<Tab>).detail);
@@ -98,7 +104,7 @@ export default function App() {
       const v = useParty.getState().view;
       if (v) saveCombatReport(v);
     } else if (sharedCombat && before.phase === 'setup' && sharedPhase === 'running' && !needAccept) {
-      play('combat', T('¡A LUCHAR!', 'FIGHT!'));
+      // La presentación con los retratos («VS») la lanza BattleFeed; con las animaciones apagadas no sale nada
       if (!dmMode) setTab('combat');
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -146,7 +152,7 @@ export default function App() {
     { id: 'settings', icon: 'settings', label: T('Ajustes', 'Settings') },
   ];
 
-  if (viewerMode) return <div className="app" key={lang}><TvView /><TransitionFx /></div>;
+  if (viewerMode) return <div className="app" key={lang}><TvView /><TransitionFx /><CombatFxFeed /><BattleFeed /><BattleSceneFx /></div>;
   // Enlace del DM (…/dm): entrada propia, sin ficha de jugador
   if (isDmEntry() && !dmMode) return <div className="app" key={lang}><DmLogin /><ConfirmHost /><Toast /></div>;
 
@@ -205,6 +211,10 @@ export default function App() {
       <Toast />
       <InfoBubble />
       <TransitionFx />
+      <CombatFxFeed />
+      <BattleFeed />
+      <BattleSceneFx />
+      <LevelUpFx />
       <ImageNotifier />
       <TurnBanner />
       <MiniLog />

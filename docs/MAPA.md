@@ -18,6 +18,7 @@ Una línea por archivo: tamaño, para qué sirve (su primer comentario) y qué e
 - `emojis_estilos.py` 5 KB
 - `emojis_fuente.py` 6 KB
 - `escenas.py` 6 KB
+- `fondos_clase.py` 6 KB
 - `generar.py` 6 KB
 - `iconos.py` 4 KB
 - `iconos_procesar.py` 8 KB
@@ -33,6 +34,17 @@ Una línea por archivo: tamaño, para qué sirve (su primer comentario) y qué e
 - `lib.cjs` 13 KB — Utilidades para pintar los pósteres de fondo (fantasía oscura de los 90) en SVG. Las texturas salen de filtros SVG (ruido fractal + iluminación), así no…
 - `posters.cjs` 34 KB — Ocho pósteres de fantasía oscura para los fondos de la app y del retrato.
 - `render.cjs` 1 KB — Pinta los pósteres a JPEG en public/posters (uso: node scripts/posters/render.cjs [nombre…]) Necesita Playwright con Chromium; los JPEG resultantes se…
+
+## scripts/sonido/
+
+- `efectos_ia.py` 13 KB
+- `kenney.py` 6 KB
+- `melodias.py` 6 KB
+- `pagina.py` 18 KB
+- `revisar.py` 2 KB
+- `sintetizar.py` 8 KB
+- `sintetizar2.py` 10 KB
+- `sintetizar3.py` 3 KB
 
 ## server/
 
@@ -59,8 +71,9 @@ Una línea por archivo: tamaño, para qué sirve (su primer comentario) y qué e
 - `main.tsx` 1 KB
 - `scenes.ts` 3 KB — Fondo de cada paleta según el estilo (Pixel, Retro 16-bit o Pintado) y fondo común durante un combate. Las imágenes salen de la IA local (scripts/arte) y… · exporta: POSTERS, PosterId, posterUrl, combatSceneName, sceneUrl, applyScene, setDmIcon
 - `sharedImages.ts` 1 KB — Imágenes que el DM comparte contigo (mapas, retratos…): el archivo completo se guarda en este dispositivo (IndexedDB, sin el límite de la ficha) y la nota… · exporta: sharedImageKey, stripDataUrl, storeSharedImage, loadSharedImage, sharedImageBase64, removeSharedImage
+- `sound.ts` 6 KB · exporta: SoundId, COMBAT_SOUNDS, DEFAULT_VOLUME, soundAllowed, preloadSounds, playSound, installAudioUnlock, presentationFor, victoryFor, downFor, FX_SOUND, playCombatSounds
 - `speech.ts` 5 KB — Reconocimiento de voz continuo: plugin nativo en Android, Web Speech API en navegador. · exporta: Recorder, startRecording
-- `store.ts` 18 KB · exporta: Theme, Settings, Design, LootBundle, ToastAction, speechLangFor, useStore, useChar
+- `store.ts` 18 KB · exporta: Theme, Settings, FxLevel, Design, LootBundle, ToastAction, speechLangFor, useStore, useChar
 - `types.ts` 10 KB · exporta: Ability, DamageType, ConditionId, ProfLevel, RollScope, EffectMods, Effect, Attack, Spell, Resource, Recharge, Feature… (+15)
 
 ## src/components/
@@ -69,9 +82,11 @@ Una línea por archivo: tamaño, para qué sirve (su primer comentario) y qué e
 - `Available.tsx` 10 KB — Lista de lo que tu personaje puede añadir sin tener que escribirlo: conjuros de las listas de sus clases y de un nivel que pueda lanzar (más los de su… · exporta: AvailablePicker, FeatureCounter
 - `Avatar.tsx` 10 KB — Editor de personaje: cara, cuerpo, pelo, ropaje de su clase y fondo, cada uno con sus colores. Dibuja al personaje de cuerpo entero estilo fantasía oscura… · exporta: AvatarTab
 - `Backup.tsx` 9 KB — Ajustes → Copia de seguridad: exportar fichas y notas a un archivo y recuperarlas más tarde. · exporta: BackupSection
+- `BattleScenes.tsx` 12 KB — Pantallas grandes del combate compartido: la presentación «VS» cuando empiezan los turnos (el grupo a un lado, los enemigos al otro y el nombre del… · exporta: BattleScene, useBattleScene, versusScene, victoryScene, BattleFeed, BattleSceneFx, demoVersus, demoVictory
 - `Campaign.tsx` 17 KB — Campaña: tablón de misiones y personajes no jugadores (el DM decide qué ven los jugadores) y el resumen «En la sesión anterior…» que el DM prepara (sin IA o… · exporta: DmCampaignTab, CampaignBoard, RecapNotifier
 - `Combat.tsx` 12 KB · exporta: CombatTab
-- `CombatActions.tsx` 29 KB — Turno en el combate compartido con las acciones de las reglas 2024: atacar (con arma, sin armas, agarrar, empujar), magia, correr, destrabarse, esquivar,… · exporta: TURN_ACTIONS, REACTIONS, actionName, TargetChip, TurnPanel
+- `CombatActions.tsx` 30 KB — Turno en el combate compartido con las acciones de las reglas 2024: atacar (con arma, sin armas, agarrar, empujar), magia, correr, destrabarse, esquivar,… · exporta: TURN_ACTIONS, REACTIONS, actionName, TargetChip, TurnPanel
+- `CombatFx.tsx` 9 KB — Efectos del combate en las bolitas: golpe (tiembla y destello rojo con el daño flotando), crítico (sello, chispas y la pantalla tiembla), fallo, curación,… · exporta: useCombatFx, useFxLevel, CombatFxFeed, FxIcon, FxFloat, CombatFxPreview
 - `CombatantSheet.tsx` 17 KB — DM en el combate: resumen de la ficha de un combatiente al tocar su icono (estadísticas, ataques, rasgos, conjuros y objetos), desde el que marca lo… · exporta: AttacksEditor, CombatantSheetModal
 - `CondChip.tsx` 4 KB — Estado en combate (Aturdido, Incapacitado…): al pasar por encima o tocarlo enseña qué implica según las reglas de 2024. · exporta: TipInfo, CondChip, TipChip
 - `Confirm.tsx` 4 KB — Diálogos propios («¿Seguro que quieres borrar…?», «Nombre de la carpeta») con el estilo de la app. No usamos confirm()/prompt() del navegador: en el WebView… · exporta: useConfirm, askOk, askText, confirmDelete, ConfirmHost
@@ -90,7 +105,8 @@ Una línea por archivo: tamaño, para qué sirve (su primer comentario) y qué e
 - `Import.tsx` 10 KB · exporta: ImportModal
 - `InfoBubble.tsx` 6 KB — Burbuja de información: mantén pulsado algo de la ficha 1,5 s para ver qué hace y qué te limita ahora. · exporta: LONG_PRESS_MS, useBubble, longPress, InfoBubble, ExplainModal
 - `Initiative.tsx` 20 KB · exporta: InitiativePrompt, entryHp, InitiativeTracker, TurnPanel
-- `LevelUp.tsx` 30 KB — Pantalla «Subir de nivel»: muestra lo que ganas según tu clase, te deja elegir las opciones que permiten las reglas (explicadas) y al pulsar LVL UP… · exporta: LevelUpPage
+- `LevelUp.tsx` 31 KB — Pantalla «Subir de nivel»: muestra lo que ganas según tu clase, te deja elegir las opciones que permiten las reglas (explicadas) y al pulsar LVL UP… · exporta: LevelUpPage
+- `LevelUpFx.tsx` 6 KB — Subida de nivel a pantalla completa, con el color y el símbolo de la clase: el número de nivel sube contando, y debajo salen tarjetas con lo que se gana… · exporta: LevelUpCard, LevelUpShow, useLevelUpFx, CLASS_LOOK, LevelUpFx, demoLevelUp
 - `MagicSummary.tsx` 3 KB — Resumen de tu magia en combate: característica con la que lanzas conjuros y su modificador, ataque de conjuro, CD de salvación, espacios que te quedan y en… · exporta: MagicSummary
 - `Manual.tsx` 1 KB — Manual de la app (la guía ilustrada) dentro de una ventana a pantalla completa. · exporta: ManualViewer
 - `Notes.tsx` 29 KB · exporta: openNotesAt, NotesDrawer
@@ -100,7 +116,7 @@ Una línea por archivo: tamaño, para qué sirve (su primer comentario) y qué e
 - `Portrait.tsx` 15 KB — Retrato de un enemigo en la bolita del combate (normal o herido) y selector del DM: sugeridos, biblioteca por raza → papel o criatura, al azar, y retratos… · exporta: PortraitImg, CustomPortrait, PortraitPicker, PortraitButton, PortraitRow
 - `Rolls.tsx` 17 KB — Tiradas de la mesa: el DM pide tiradas (salvación, habilidad o característica, con CD y en secreto si quiere) y tira sus dados; al jugador le sale el aviso… · exporta: RollAskForm, DmRollsSection, RollLog, RollPrompt, PendingRolls
 - `Rules.tsx` 6 KB · exporta: RulesTab
-- `Settings.tsx` 19 KB · exporta: SettingsTab
+- `Settings.tsx` 25 KB · exporta: SettingsTab
 - `Sheet.tsx` 68 KB ⚠️ · exporta: SheetTab, PartsList, SpellComp, EffectPicker
 - `SheetPdf.tsx` 6 KB — Exportar la ficha: en PDF sobre la hoja oficial de 2024 (el jugador elige el PDF una vez y se guarda en el dispositivo), en Excel o en Markdown. · exporta: SheetPdfModal
 - `SheetViewer.tsx` 9 KB — DM: ficha de un jugador en solo lectura al tocar su cara. Es la que la app del jugador subió al empezar el último combate en el que entró (o en la última… · exporta: SheetAbilities, ReadOnlySheet, MemberSheetModal
@@ -129,6 +145,7 @@ Una línea por archivo: tamaño, para qué sirve (su primer comentario) y qué e
 
 - `client.ts` 42 KB ⚠️ — Conexión de la app con el servidor de partida: estado en tiempo real, reconexión automática, envío del resumen de tu ficha y aplicación en tu ficha de lo… · exporta: PartyConn, wsUrl, httpBase, ERRORS, applyGift, receiveGift, giftLines, summaryOf, askLocalStory, wakeCloud, addSharedNotes, useParty… (+10)
 - `combatAttacks.ts` 3 KB — Ataques de los enemigos y aliados del DM en el combate: los que les pone el DM, los escritos en sus cajas de ataque y el del bestiario. · exporta: damageTypeOf, parseAttack, attackText, combatAttacks
+- `combatFx.ts` 2 KB — Efectos del combate: qué hay que animar a partir de lo nuevo del registro y de los cambios de estado de cada criatura. Lo calcula cada pantalla (DM,… · exporta: CombatFxKind, CombatFxEvent, CombatFxMemo, newCombatFxMemo, diffCombatFx
 - `difficulty.ts` 2 KB — Dificultad del encuentro (Dungeon Master’s Guide 2024): presupuesto de PX por personaje según su nivel (baja, moderada, alta) frente a la suma de PX de los… · exporta: xpForCr, Difficulty, encounterDifficulty
 - `encounterImport.ts` 16 KB — Listas de enemigos del DM desde Excel (.xlsx), CSV o texto pegado de una hoja de cálculo, plantilla para rellenarlas y exportación a CSV. · exporta: parseDelimited, readXlsx, parseItems, rowsToEncounters, importEncounterFile, encountersRows, encountersToCsv, encounterTemplateCsv, splitLoot, mergeLoot
 - `imageLibrary.ts` 2 KB — Imágenes del DM: qué enseña su biblioteca (Campaña → Imágenes compartidas) y cuándo le vuelve a salir el aviso a un jugador. · exporta: seenId, imageWhen, libraryImages, imagesToNotify
@@ -181,6 +198,7 @@ Una línea por archivo: tamaño, para qué sirve (su primer comentario) y qué e
 ## Tests
 
 - `src/__tests__/backup.test.ts`
+- `src/__tests__/sound.test.ts`
 - `src/__tests__/speech.test.ts`
 - `src/export/__tests__/dmExport.test.ts`
 - `src/export/__tests__/notesExport.test.ts`
@@ -188,6 +206,7 @@ Una línea por archivo: tamaño, para qué sirve (su primer comentario) y qué e
 - `src/offline/__tests__/offline.test.ts`
 - `src/party/__tests__/address.test.ts`
 - `src/party/__tests__/combatAttacks.test.ts`
+- `src/party/__tests__/combatFx.test.ts`
 - `src/party/__tests__/encounterImport.test.ts`
 - `src/party/__tests__/gifts.test.ts`
 - `src/party/__tests__/imageLibrary.test.ts`

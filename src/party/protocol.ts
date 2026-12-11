@@ -256,6 +256,8 @@ export interface LogEvent {
   spell?: string;
   crit?: boolean;
   reaction?: boolean;
+  /** En «end»: cuántos enemigos dejaron botín (lo reparte el DM; los jugadores solo ven que lo hay) */
+  loot?: number;
 }
 
 /** Baja del kill count común: un enemigo al que un personaje del grupo (jugador o aliado) dio el golpe final */

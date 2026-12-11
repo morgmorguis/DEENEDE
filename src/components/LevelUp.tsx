@@ -10,7 +10,7 @@ import { BOONS, FEATS, FIGHTING_STYLES, INVOCATIONS, METAMAGIC, RECHARGE_LABEL, 
 import { applyLevelUp, averageHitDie, levelUpDiff, newSpellAllowance, type LevelUpChoices } from '../rules/levelup';
 import { classLevelOf, classLevels, meetsReq, reqText, spellSlotsFor } from '../rules/multiclass';
 import { SPELLS, findSpell } from '../rules/spells';
-import { useFx } from './Transition';
+import { useLevelUpFx, type LevelUpCard } from './LevelUpFx';
 
 function OptionList({ options, selected, onToggle, max = 1 }: { options: Option[]; selected: string[]; onToggle: (id: string) => void; max?: number }) {
   return (
@@ -200,8 +200,13 @@ function LevelUpBody({ onClose, target, setTarget }: { onClose: () => void; targ
   const diff = levelUpDiff(c, preview);
 
   const lvlUp = () => {
-    useFx.getState().play('levelup', T(`¡NIVEL ${total}!`, `LEVEL ${total}!`), `${c.name} · ${cls ? `${L(cls.name)} ${level} · ` : ''}${T('PG', 'HP')} ${c.hp.max} → ${preview.hp.max}`);
     replace(preview);
+    // Con animaciones: la pantalla de la clase con tarjetas de lo ganado; sin ellas, el aviso de siempre
+    if ((useStore.getState().settings.fx ?? 'full') !== 'off') {
+      useLevelUpFx.getState().play({ classId: cls?.id, className: cls ? L(cls.name) : undefined, classLevel: level, name: c.name, level: total, cards: levelUpCards(diff) });
+      onClose();
+      return;
+    }
     showToast(T(`⬆️ ¡Nivel ${total}!`, `⬆️ Level ${total}!`), [
       ...diff.stats.filter((x) => x.label !== T('Nivel', 'Level')).map((x) => (x.from ? `${x.label}: ${x.from} → ${x.to}` : `${x.label}: ${x.to}`)),
       ...diff.features.map((f) => `${f.updated ? '⬆️' : '+'} ${f.name}${f.recharge ? ` (${L(RECHARGE_LABEL[f.recharge])})` : ''}`),
@@ -402,4 +407,21 @@ function LevelUpBody({ onClose, target, setTarget }: { onClose: () => void; targ
       </div>
     </div>
   );
+}
+
+/** Tarjetas de la pantalla de subida de nivel: PG, competencia, otras mejoras, rasgos y conjuros nuevos */
+function levelUpCards(diff: ReturnType<typeof levelUpDiff>): LevelUpCard[] {
+  const cards: LevelUpCard[] = [];
+  const more = (list: string[], max: number) => (list.length > max ? [...list.slice(0, max), T(`y ${list.length - max} más`, `and ${list.length - max} more`)] : list);
+  const stats = diff.stats.filter((x) => x.label !== T('Nivel', 'Level'));
+  const hp = stats.find((x) => x.label === T('PG máximos', 'Max HP'));
+  const prof = stats.find((x) => x.label === T('Bonificador por competencia', 'Proficiency Bonus'));
+  if (hp) cards.push({ icon: '❤️', title: hp.label, lines: [`${hp.from} → ${hp.to}`] });
+  if (prof) cards.push({ icon: '⭐', title: prof.label, lines: [`${prof.from} → ${prof.to}`] });
+  const rest = stats.filter((x) => x !== hp && x !== prof).map((x) => (x.from ? `${x.label}: ${x.from} → ${x.to}` : `${x.label}: ${x.to}`));
+  if (rest.length) cards.push({ icon: '📈', title: T('Mejoras', 'Improvements'), lines: more(rest, 4) });
+  const feats = [...diff.feats, ...diff.features.map((f) => `${f.updated ? '⬆️ ' : ''}${f.name}${f.recharge ? ` (${L(RECHARGE_LABEL[f.recharge])})` : ''}`)];
+  if (feats.length) cards.push({ icon: '📜', title: T('Rasgos nuevos', 'New features'), lines: more(feats, 5) });
+  if (diff.spells.length) cards.push({ icon: '✨', title: T('Conjuros nuevos', 'New spells'), lines: more(diff.spells.map((sp) => sp.name), 5) });
+  return cards;
 }

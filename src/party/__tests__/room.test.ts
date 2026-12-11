@@ -384,6 +384,20 @@ describe('preparar y lanzar el combate', () => {
     expect(s.room.loot).toHaveLength(0);
   });
 
+  it('al terminar, el registro dice los PX de los enemigos derrotados y cuántos dejan botín (sin decir qué)', () => {
+    const s = setup();
+    s.run(s.dm, { t: 'prepare', title: 'Camino' });
+    s.run(s.dm, { t: 'add', combatants: [{ name: 'Bandido', kind: 'monster', hpMax: 11, cr: '1/8', loot }, { name: 'Lobo', kind: 'monster', hpMax: 11, cr: '1/4' }, { name: 'Ogro', kind: 'monster', hpMax: 59, cr: '2' }] });
+    s.run(s.dm, { t: 'launch' });
+    s.run(s.dm, { t: 'begin' });
+    for (const n of ['Bandido', 'Lobo']) s.run(s.dm, { t: 'update', id: s.room.encounter.order.find((c) => c.name === n)!.id, patch: { hp: 0 } });
+    s.run(s.dm, { t: 'end' });
+    const end = viewFor(s.room, s.p1)!.log.find((e) => e.kind === 'end')!;
+    // El ogro huyó: solo cuentan el bandido (25) y el lobo (50)
+    expect(end).toMatchObject({ amount: 75, loot: 1 });
+    expect(JSON.stringify(end)).not.toContain('gp');
+  });
+
   it('quien entra tarde se suma al combate y queda pendiente de aceptar', () => {
     const s = setup();
     for (const m of s.room.members) m.online = true;

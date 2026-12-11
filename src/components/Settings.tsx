@@ -12,10 +12,14 @@ import { useParty } from '../party/client';
 import { ManualViewer } from './Manual';
 import { DEFAULT_MODEL } from '../config';
 import { useFx } from './Transition';
+import { CombatFxPreview } from './CombatFx';
+import { demoVersus, demoVictory, useBattleScene } from './BattleScenes';
+import { CLASS_LOOK, demoLevelUp } from './LevelUpFx';
 import { L, T, getLang } from '../i18n';
 import { translateCharacter } from '../rules/glossary';
 import { askOk } from './Confirm';
 import { sceneUrl } from '../scenes';
+import { DEFAULT_VOLUME, playSound, type SoundId } from '../sound';
 
 export function SettingsTab() {
   const characters = useStore((s) => s.characters);
@@ -81,6 +85,28 @@ export function SettingsTab() {
         <button className="btn small" onClick={() => useFx.getState().play('combat', undefined, T('Vista previa', 'Preview'))}>⚔️ {T('Probar transición de combate', 'Preview combat transition')}</button>
         <button className="btn small" onClick={() => useFx.getState().play('levelup', undefined, T('Vista previa', 'Preview'))}>⬆️ {T('Probar subida de nivel', 'Preview level up')}</button>
       </Section>
+
+      <Section title={T('Animaciones', 'Animations')}>
+        <div className="segmented three" role="radiogroup" aria-label={T('Animaciones', 'Animations')}>
+          {([['full', T('Completas', 'Full')], ['simple', T('Sencillas', 'Simple')], ['off', T('Ninguna', 'None')]] as const).map(([id, name]) => (
+            <button key={id} role="radio" aria-checked={(settings.fx ?? 'full') === id} className={(settings.fx ?? 'full') === id ? 'on' : ''} onClick={() => setSettings({ fx: id })}>{name}</button>
+          ))}
+        </div>
+        <p className="small muted">{(settings.fx ?? 'full') === 'full' ? T('Golpes, críticos, curas y caídas se animan en las bolitas del combate; con los críticos tiembla la pantalla.', 'Hits, crits, heals and falls are animated on the combat bubbles; crits shake the screen.')
+          : (settings.fx ?? 'full') === 'simple' ? T('Solo los números y los destellos, sin temblores ni chispas.', 'Only numbers and flashes, no shaking or sparks.')
+            : T('Sin animaciones (tampoco las de «¡COMBATE!» y subir de nivel).', 'No animations (not even “COMBAT!” and level up).')}</p>
+        <CombatFxPreview />
+        <div className="row wrap">
+          <button className="btn small" onClick={() => { playSound(`presentacion-${1 + Math.floor(Math.random() * 3)}` as SoundId); const v = useParty.getState().view; useBattleScene.getState().show(demoVersus(v?.members.find((m) => m.id === v.you.id)?.summary?.face, v?.you.role === 'player' ? useStore.getState().characters.find((x) => x.id === useStore.getState().activeId)?.name : undefined)); }}>🆚 {T('Probar presentación del combate', 'Preview combat intro')}</button>
+          <button className="btn small" onClick={() => { playSound(`victoria-${1 + Math.floor(Math.random() * 3)}` as SoundId); useBattleScene.getState().show(demoVictory()); }}>🏆 {T('Probar victoria', 'Preview victory')}</button>
+        </div>
+        <div className="row wrap">
+          <span className="small muted">{T('Subida de nivel:', 'Level up:')}</span>
+          {CLASSES.map((k) => <button key={k.id} className="btn small" title={L(k.name)} onClick={() => demoLevelUp(k.id, L(k.name), k.caster !== 'none')}>{CLASS_LOOK[k.id]?.icon ?? '⬆️'} {L(k.name)}</button>)}
+        </div>
+      </Section>
+
+      <SoundSection />
 
       <Section title={T('Colores', 'Colors')}>
         <div className="themes" role="radiogroup" aria-label={T('Colores', 'Colors')}>
@@ -245,5 +271,58 @@ function NewCharacter({ onClose, onCreate }: { onClose: () => void; onCreate: (c
       <button className="btn primary full mt" onClick={() => onCreate(createCharacter({ name, species, classId, level, background, abilities, skills }))}>{T('Crear personaje', 'Create character')}</button>
       <p className="hint">{T('Se calculan automáticamente PG, salvaciones, dado de golpe, espacios de conjuro y recursos de clase. Después completa armas, conjuros y equipo en la hoja.', 'HP, saves, hit die, spell slots and class resources are calculated automatically. Then fill in weapons, spells and equipment on the sheet.')}</p>
     </Modal>
+  );
+}
+
+const SOUND_TESTS: [SoundId, string, string][] = [
+  ['golpe', '🗡️', 'Golpe'], ['critico', '💥', 'Crítico'], ['fallo', '💨', 'Fallo'], ['cura', '💚', 'Curación'],
+  ['ensangrentado', '🩸', 'Ensangrentado'], ['derrotado-1', '💀', 'Derrotado 1'], ['derrotado-2', '💀', 'Derrotado 2'],
+  ['derrotado-3', '💀', 'Derrotado 3'], ['turno', '⚔️', 'Tu turno'], ['victoria-1', '🏆', 'Victoria 1'],
+  ['victoria-2', '🏆', 'Victoria 2'], ['victoria-3', '🏆', 'Victoria 3'],
+];
+
+/** Ajustes → Sonido: todo el sonido, solo el del combate y el volumen (con botones para probar cada uno) */
+function SoundSection() {
+  const settings = useStore((s) => s.settings);
+  const setSettings = useStore((s) => s.setSettings);
+  const on = settings.sound !== false;
+  const combat = settings.combatSound !== false;
+  const vol = Math.round((settings.volume ?? DEFAULT_VOLUME) * 100);
+  const EN: Record<string, string> = { Golpe: 'Hit', Crítico: 'Critical', Fallo: 'Miss', Curación: 'Heal', Ensangrentado: 'Bloodied',
+    'Derrotado 1': 'Down 1', 'Derrotado 2': 'Down 2', 'Derrotado 3': 'Down 3', 'Tu turno': 'Your turn',
+    'Victoria 1': 'Victory 1', 'Victoria 2': 'Victory 2', 'Victoria 3': 'Victory 3' };
+  return (
+    <Section title={T('Sonido', 'Sound')}>
+      <label className="switch-row">
+        <span className="grow">
+          <b>{T('Sonido', 'Sound')}</b>
+          <span className="hint block">{T('Desactivado: la app no hace ningún ruido. Activado y sin los del combate: solo suena la subida de nivel.', 'Off: the app makes no sound at all. On without combat sounds: only level-up plays.')}</span>
+        </span>
+        <input type="checkbox" className="switch" checked={on} onChange={(e) => setSettings({ sound: e.target.checked })} />
+      </label>
+      <label className="switch-row">
+        <span className="grow">
+          <b>{T('Sonidos del combate', 'Combat sounds')}</b>
+          <span className="hint block">{T('Golpes, críticos, fallos, curas, caídas, «tu turno», la presentación al empezar los turnos y la victoria.', 'Hits, crits, misses, heals, falls, “your turn”, the intro when turns begin and victory.')}</span>
+        </span>
+        <input type="checkbox" className="switch" disabled={!on} checked={on && combat} onChange={(e) => setSettings({ combatSound: e.target.checked })} />
+      </label>
+      <label className="field">{T('Volumen', 'Volume')}: {vol}%
+        <input type="range" min={0} max={100} step={5} value={vol} disabled={!on}
+          onChange={(e) => setSettings({ volume: Number(e.target.value) / 100 })}
+          onPointerUp={() => playSound('golpe')} onKeyUp={() => playSound('golpe')} />
+      </label>
+      <div className="row wrap">
+        <span className="small muted">{T('Probar:', 'Try:')}</span>
+        {SOUND_TESTS.map(([id, icon, es]) => (
+          <button key={id} className="btn small" disabled={!on || !combat} onClick={() => playSound(id)}>{icon} {T(es, EN[es])}</button>
+        ))}
+        {[1, 2, 3].map((n) => (
+          <button key={n} className="btn small" disabled={!on || !combat} onClick={() => playSound(`presentacion-${n}` as SoundId)}>🆚 {T('Presentación', 'Intro')} {n}</button>
+        ))}
+        <button className="btn small" disabled={!on} onClick={() => playSound('nivel')}>⬆️ {T('Subir de nivel', 'Level up')}</button>
+      </div>
+      <p className="small muted">{T('En la tele o en un móvil recién abierto, toca la pantalla una vez para que pueda sonar (los navegadores no dejan sonar nada antes).', 'On the TV or a freshly opened phone, tap the screen once so it can play sound (browsers block sound before that).')}</p>
+    </Section>
   );
 }

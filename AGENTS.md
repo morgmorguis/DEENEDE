@@ -202,4 +202,18 @@ No uses `npx cap open android`: abre Android Studio y se queda esperando.
   `RosterEntry.portrait` y `EncounterEntry.portrait` (elegidos de antemano) pasan al combate; si no hay, `givePortrait`.
   También se ven en la vista de la tele (`TvView`) y en los objetivos (`TargetChip`).
   Los retratos se hacen con `scripts/arte/retratos.py` (lista en `retratos_lista.py`) y se copian con `retratos_app.py`.
+- Animaciones (0.36.0): `settings.fx` = 'full' | 'simple' | 'off' (`useFxLevel()` en CombatFx.tsx; «reducir movimiento» → simple;
+  'off' también apaga TransitionFx). Efectos de las bolitas: `src/party/combatFx.ts` (puro: diff del registro y de los estados)
+  + `src/components/CombatFx.tsx` (`CombatFxFeed` en App, `FxIcon` dentro del círculo, `FxFloat` para números y sellos).
+  «VS» y victoria: `src/components/BattleScenes.tsx` (`BattleFeed` mira los eventos `begin` y `end` del registro; `end` lleva
+  `amount` = PX de los monstruos con 0 PG y `loot` = cuántos dejan botín). Subida de nivel: `src/components/LevelUpFx.tsx`
+  (color y símbolo por clase en `CLASS_LOOK`, fondos `public/fondos-clase/<clase>.webp` de `scripts/arte/fondos_clase.py`).
+  El contador usa setInterval: requestAnimationFrame se para con la ventana en segundo plano.
+  Sonidos (0.36.0): `src/sound.ts` (Web Audio; `playSound`, `playCombatSounds` desde CombatFxFeed, `presentationFor(id del
+  evento begin)` y `downFor(id del evento down)`, `victoryFor(id del evento end)` = uno de 3 igual en todos los dispositivos; victoria en BattleFeed; `installAudioUnlock` en App porque el navegador no deja sonar
+  hasta el primer toque). Ajustes `sound`, `combatSound`, `volume`. Archivos en `public/sonidos/` ELEGIDOS por el usuario
+  escuchando muestras (scripts/sonido: sintetizar*.py, kenney.py, efectos_ia.py con Stable Audio 3, pagina.py → páginas
+  salida/escuchar*.html). Quiere sonido realista de cine, nada de videojuego/cartoon y sin voces (salvo la victoria:
+  ahí quiere algo de «videojuego», como al cumplir un objetivo). Nunca metas un sonido que no haya escuchado y aprobado.
+  Victoria = 119/120/122, subir de nivel = 136 (suena desde useLevelUpFx.play; no es «de combate»). La derrota va SIN sonido (lo decidió el usuario).
 - Ideas o tareas pendientes: apúntalas aquí.

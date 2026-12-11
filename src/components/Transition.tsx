@@ -34,7 +34,8 @@ export function TransitionFx() {
     return () => { clearTimeout(t); clearTimeout(safety); };
   }, [fx, stop]);
   const design = useStore((s) => s.settings.design ?? 'classic');
-  if (!fx) return null;
+  const off = useStore((s) => s.settings.fx === 'off');
+  if (!fx || off) return null;
   if (design === 'retro') return <RetroFx fx={fx} stop={stop} />;
   return (
     <div key={fx.key} className={`fx fx-${fx.kind}`} onClick={stop} onAnimationEnd={(e) => { if (e.target === e.currentTarget) stop(); }} role="alert" aria-label={fx.title}>

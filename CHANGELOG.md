@@ -3,6 +3,28 @@
 Todos los cambios de la app, del más reciente al más antiguo. Las versiones siguen el orden en que se
 publicaron los APK en GitHub Actions.
 
+## 0.36.0 · dic 2026 — Animaciones del combate y subida de nivel por clase
+
+**Combate**
+- **Efectos en las bolitas** del orden de turnos, iguales para el DM, los jugadores y la tele: **golpe** (temblor, destello rojo y «−7»), **crítico** (sello «¡CRÍTICO!» con el daño en grande, destello, ondas, chispas y temblor de pantalla), **fallo** («¡Fallo!» y la bolita se aparta), **curación** (brillo verde y «+5»), **ensangrentado** (el retrato pasa a su versión herida con una salpicadura), **derrotado** (grieta, calavera y retrato en gris) y **su turno** (anillo dorado). Si te dan a ti, la pantalla se tiñe de rojo y el móvil vibra.
+- **«¡Tu turno!»** cae desde arriba con tu cara y un brillo.
+- **💥 20 natural**: si tiras con dados de verdad y escribes el total, marca este botón y el golpe cuenta como crítico (dobla los dados de daño).
+- **Presentación «VS»** al empezar los turnos: el grupo a un lado, los enemigos al otro con sus retratos y el nombre del encuentro.
+- **Pantalla de victoria** al terminar: **¡VICTORIA!** (o **DERROTA…** si cae todo el grupo) con las **bajas** y quién las tumbó, los **PX** de los enemigos derrotados (y cuántos tocan a cada uno, con un botón para sumarlos a tu ficha) y el **botín** (el DM ve qué es; los jugadores, que lo hay).
+
+**Subir de nivel**
+- **Pantalla de tu clase**: su color y su símbolo, el número de nivel subiendo y **tarjetas** con lo que ganas (PG, competencia, rasgos y conjuros nuevos), sobre un **fondo pintado** de cada una de las 12 clases.
+
+**Sonido**
+- **El combate suena**: golpe, crítico, fallo (espadazo al aire), curación, ensangrentado, derrotado (uno de tres al azar, el **mismo para todos**) y **«tu turno»** (una espada que se desenvaina, solo en el móvil del jugador al que le toca). Si un conjuro afecta a varios, cada sonido suena una vez.
+- **Presentación al empezar los turnos**: uno de tres sonidos épicos al azar, el **mismo para todos** los de la partida.
+- **¡Victoria!** suena al ganar un combate (una de tres, la misma para todos), y la **subida de nivel** tiene su sonido.
+- Se oye aunque las animaciones estén en «Ninguna». En la tele o en un móvil recién abierto hay que tocar la pantalla una vez (los navegadores no dejan sonar nada antes).
+
+**Ajustes**
+- **Sonido**: activar o desactivar **todo el sonido** o solo los **sonidos del combate**, **volumen** y botones para probar cada sonido.
+- **Animaciones: Completas / Sencillas / Ninguna** (sencillas: sin temblores ni chispas; ninguna: tampoco las transiciones). Con «reducir movimiento» del sistema pasan a sencillas. Botones para **probar** cada efecto, la presentación, la victoria y la subida de nivel de cada clase.
+
 ## 0.35.0 · 11 dic 2026 — Retratos de los enemigos
 
 **Combate**

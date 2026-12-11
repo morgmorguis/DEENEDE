@@ -21,6 +21,7 @@ import { MemberSheetModal } from './SheetViewer';
 import { AttacksEditor, CombatantSheetModal } from './CombatantSheet';
 import { PartyKills } from './PartyKills';
 import { PortraitImg, PortraitRow } from './Portrait';
+import { FxFloat, FxIcon } from './CombatFx';
 import { TurnPanel, actionName } from './CombatActions';
 import { lastCombat, localNarrative, storyTranscript } from '../party/narrative';
 import { splitStory } from '../party/storyPrompt';
@@ -494,9 +495,11 @@ export function TurnBanner() {
     return () => clearTimeout(t);
   }, [key]);
   if (!key || shown !== key) return null;
+  const face = view?.members.find((m) => m.id === view.you.id)?.summary?.face;
   return (
     <button className="turn-banner" onClick={() => { setShown(`${key}:off`); window.dispatchEvent(new CustomEvent('dnd-tab', { detail: 'party' })); }}>
-      ⚔️ <b>{T('¡Tu turno!', 'Your turn!')}</b> <span className="small">{myPc?.name}</span>
+      <span className="tb-face">{face ? <img src={face} alt="" /> : '⚔️'}</span>
+      <span className="tb-text"><b data-text={T('¡Tu turno!', 'Your turn!')}>{T('¡Tu turno!', 'Your turn!')}</b><span className="small">{myPc?.name}</span></span>
     </button>
   );
 }
@@ -867,10 +870,11 @@ function OrderList({ view, onEdit, onSheet }: { view: RoomView; onEdit?: (c: Com
             <span className="po-name" style={c.color ? { color: c.color } : undefined}>{dm && onSheet ? (
               <button className={`po-icon ${c.portrait ? 'has-portrait' : ''}`} style={c.portrait && c.color ? { borderColor: c.color } : undefined} title={T('Resumen de su ficha', 'Sheet summary')} aria-label={T(`Resumen de la ficha de ${c.name}`, `${c.name}’s sheet summary`)} onClick={(ev) => { ev.stopPropagation(); onSheet(c); }}>
                 {c.portrait ? <PortraitImg portrait={c.portrait} state={c.state} /> : c.kind === 'pc' && view.members.find((m) => m.id === c.ownerId)?.summary?.face ? <img src={view.members.find((m) => m.id === c.ownerId)!.summary!.face} alt="" /> : kindIcon(c)}
+                <FxIcon id={c.id} portrait={c.portrait} />
               </button>
             ) : c.portrait ? (
-              <span className="po-icon has-portrait" style={c.color ? { borderColor: c.color } : undefined}><PortraitImg portrait={c.portrait} state={c.state} /></span>
-            ) : kindIcon(c)} {c.name}{c.hidden && <span className="hidden-tag">🙈 {T('oculto', 'hidden')}</span>}{active && <span className="bubble-turn">{T('turno', 'turn')}</span>}</span>
+              <span className="po-icon has-portrait" style={c.color ? { borderColor: c.color } : undefined}><PortraitImg portrait={c.portrait} state={c.state} /><FxIcon id={c.id} portrait={c.portrait} /></span>
+            ) : kindIcon(c)} {c.name}<FxFloat id={c.id} />{c.hidden && <span className="hidden-tag">🙈 {T('oculto', 'hidden')}</span>}{active && <span className="bubble-turn">{T('turno', 'turn')}</span>}</span>
             <span className="po-hp">
               {c.hp != null && <b>❤️ {hpText(c)}</b>}
               {c.state !== 'unknown' && (c.kind !== 'pc' || c.hp == null) && <StateBadge state={c.state} />}
@@ -1355,7 +1359,7 @@ export function TvView() {
             return (
               <li key={c.id} className={`${c.kind} ${c.id === e.currentId ? 'active' : ''} ${c.state === 'down' ? 'down' : ''}`}>
                 <span className="tv-init">{c.initiative ?? '–'}</span>
-                <span className="tv-name">{c.portrait ? <span className="tv-portrait" style={c.color ? { borderColor: c.color } : undefined}><PortraitImg portrait={c.portrait} state={c.state} /></span> : kindIcon(c)} {c.name}</span>
+                <span className="tv-name">{c.portrait ? <span className="tv-portrait" style={c.color ? { borderColor: c.color } : undefined}><PortraitImg portrait={c.portrait} state={c.state} /><FxIcon id={c.id} portrait={c.portrait} /></span> : kindIcon(c)} {c.name}<FxFloat id={c.id} /></span>
                 <span className="tv-hp">{c.hp != null ? `❤️ ${hpText(c)}` : <StateBadge state={c.state} />}</span>
                 <span className="tv-conds">
                   {sum?.concentration && <span className="cond-chip conc">🧠 {sum.concentration}</span>}

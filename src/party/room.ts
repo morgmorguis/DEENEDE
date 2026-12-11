@@ -9,6 +9,7 @@ import { COMBAT_SCENES, isImageCategory, pickCombatScene } from './protocol';
 import { applyTable, isKnownNpcPortrait, markSession, normalizeTable, tableView } from './table';
 import { attacksNote, cleanAttacks } from './rosterAttacks';
 import { cleanPortrait, pickPortrait, suggestPortraits } from './portraits';
+import { xpForCr } from './difficulty';
 
 export interface StoredMember extends Member { token: string }
 
@@ -822,7 +823,10 @@ export function apply(room: Room, memberId: string, cmd: Command): Result {
       e.ready = [];
       e.accepted = [];
       if (wasActive && !wasPrep) {
-        pushLog(r, { kind: 'end' });
+        // PX de los enemigos derrotados (según su VD) y cuántos dejan botín: para la pantalla de victoria
+        const xp = e.order.filter((c) => c.kind === 'monster' && c.hp === 0).reduce((s, c) => s + xpForCr(c.cr), 0);
+        const loot = e.order.filter((c) => c.kind === 'monster' && c.loot).length;
+        pushLog(r, { kind: 'end', ...(xp ? { amount: xp } : {}), ...(loot ? { loot } : {}) });
         // Lo que llevaban los enemigos queda como botín para que el DM lo reparta
         for (const c of e.order) {
           if (c.kind !== 'monster' || !c.loot) continue;
