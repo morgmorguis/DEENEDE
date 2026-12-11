@@ -8,6 +8,7 @@ import type {
 import { COMBAT_SCENES, isImageCategory, pickCombatScene } from './protocol';
 import { applyTable, isKnownNpcPortrait, markSession, normalizeTable, tableView } from './table';
 import { attacksNote, cleanAttacks } from './rosterAttacks';
+import { cleanPortrait, pickPortrait, suggestPortraits } from './portraits';
 
 export interface StoredMember extends Member { token: string }
 
@@ -305,7 +306,16 @@ function newCombatant(p: Partial<Combatant>): Combatant {
     ...(p.color ? { color: p.color } : {}),
     ...(cleanLoot(p.loot) ? { loot: cleanLoot(p.loot)! } : {}),
     ...(cleanAttacks(p.attacks) ? { attacks: cleanAttacks(p.attacks)! } : {}),
+    ...(cleanPortrait(p.portrait) ? { portrait: cleanPortrait(p.portrait)! } : {}),
   };
+}
+
+/** Enemigos y aliados nuevos sin retrato: uno de la biblioteca que encaje (por su monstruo o su nombre), sin repetir si se puede */
+function givePortrait(order: Combatant[], c: Combatant): Combatant {
+  if (c.kind === 'pc' || c.portrait) return c;
+  const p = pickPortrait(suggestPortraits(c.monster, c.name), order.map((x) => x.portrait).filter((x): x is string => !!x));
+  if (p) c.portrait = p;
+  return c;
 }
 
 /** Nombres numerados que siguen a los que ya hay («Matón 3», «Matón 4»…) */
@@ -324,6 +334,7 @@ function fromEntry(order: Combatant[], x: EncounterEntry, count: number, hidden:
   return numberedNames(order, x.name, count).map((name) => newCombatant({
     name, kind: x.kind, hpMax: x.hpMax, hp: x.hpMax, ac: x.ac, initBonus: x.initBonus,
     initiative: d20() + x.initBonus, hidden, showHp: x.kind === 'npc', notes: x.notes ?? '', monster: x.monster, cr: x.cr, color: x.color, loot: x.loot,
+    portrait: x.portrait,
   }));
 }
 
@@ -601,7 +612,7 @@ export function apply(room: Room, memberId: string, cmd: Command): Result {
       const x = enc?.entries.find((y) => y.id === cmd.entryId);
       if (!x) return deny();
       const n = Math.max(1, Math.min(20, Math.round(cmd.count) || 1));
-      for (const c of fromEntry(e.order, x, n, cmd.hidden ?? x.hidden)) { e.order.push(c); logAdd(r, c); }
+      for (const c of fromEntry(e.order, x, n, cmd.hidden ?? x.hidden)) { e.order.push(givePortrait(e.order, c)); logAdd(r, c); }
       if (!e.begun) { sortOrder(e); r.snapshots = [snap(r)]; }
       return { room: r, effects };
     }
@@ -669,7 +680,10 @@ export function apply(room: Room, memberId: string, cmd: Command): Result {
       return { room: r, effects };
     }
     case 'rosterSave': {
-      const entry = { ...cmd.entry, id: cmd.entry.id || rid(), name: cmd.entry.name.trim() || 'PNJ' };
+      const { portrait: _p, ...raw } = cmd.entry;
+      void _p;
+      const portrait = cleanPortrait(cmd.entry.portrait);
+      const entry: RosterEntry = { ...raw, id: cmd.entry.id || rid(), name: cmd.entry.name.trim() || 'PNJ', ...(portrait ? { portrait } : {}) };
       const i = r.roster.findIndex((x) => x.id === entry.id);
       if (i >= 0) r.roster[i] = entry; else r.roster.push(entry);
       return { room: r, effects };
@@ -758,9 +772,10 @@ export function apply(room: Room, memberId: string, cmd: Command): Result {
         id: enc.id || rid(), name: String(enc.name ?? '').trim().slice(0, 80) || 'Encuentro', notes: String(enc.notes ?? '').slice(0, 2000),
         entries: (enc.entries ?? []).slice(0, 80).map((x) => {
           const loot = cleanLoot(x.loot);
-          const { loot: _l, ...rest } = x;
-          void _l;
-          return { ...rest, id: x.id || rid(), name: String(x.name ?? '').trim().slice(0, 60) || 'Enemigo', count: Math.max(1, Math.min(20, Math.round(x.count) || 1)), hidden: !!x.hidden, initBonus: Math.round(Number(x.initBonus) || 0), ...(loot ? { loot } : {}) };
+          const portrait = cleanPortrait(x.portrait);
+          const { loot: _l, portrait: _p, ...rest } = x;
+          void _l; void _p;
+          return { ...rest, id: x.id || rid(), name: String(x.name ?? '').trim().slice(0, 60) || 'Enemigo', count: Math.max(1, Math.min(20, Math.round(x.count) || 1)), hidden: !!x.hidden, initBonus: Math.round(Number(x.initBonus) || 0), ...(loot ? { loot } : {}), ...(portrait ? { portrait } : {}) };
         }),
       };
       const i = r.encounters.findIndex((x) => x.id === clean.id);
@@ -775,7 +790,7 @@ export function apply(room: Room, memberId: string, cmd: Command): Result {
       const enc = r.encounters.find((x) => x.id === cmd.id);
       if (!enc) return deny();
       for (const x of enc.entries) {
-        for (const c of fromEntry(e.order, x, x.count, x.hidden)) { e.order.push(c); logAdd(r, c); }
+        for (const c of fromEntry(e.order, x, x.count, x.hidden)) { e.order.push(givePortrait(e.order, c)); logAdd(r, c); }
       }
       if (!e.begun) { sortOrder(e); r.snapshots = [snap(r)]; }
       return { room: r, effects };
@@ -788,10 +803,11 @@ export function apply(room: Room, memberId: string, cmd: Command): Result {
       for (let i = 1; i <= n; i++) {
         const c = newCombatant({
           name: names[i - 1], kind: entry.kind, hpMax: entry.hpMax, hp: entry.hpMax, ac: entry.ac,
-          initBonus: entry.initBonus, initiative: d20() + entry.initBonus, hidden: cmd.hidden, showHp: entry.kind === 'npc', monster: entry.monster, color: entry.color,
+          initBonus: entry.initBonus, initiative: d20() + entry.initBonus, hidden: cmd.hidden, showHp: entry.kind === 'npc', monster: entry.monster, color: entry.color, portrait: entry.portrait,
           notes: [entry.notes, attacksNote(entry.attacks), entry.equipment && `🎒 ${entry.equipment}`].filter(Boolean).join('\n'),
           cr: entry.level.match(/(?:VD|CR)\s*([\d/]+)/i)?.[1],
         });
+        givePortrait(e.order, c);
         e.order.push(c);
         logAdd(r, c);
       }
@@ -825,7 +841,7 @@ export function apply(room: Room, memberId: string, cmd: Command): Result {
     }
     case 'add': {
       for (const p of cmd.combatants) {
-        const c = newCombatant(p);
+        const c = givePortrait(e.order, newCombatant(p));
         e.order.push(c);
         logAdd(r, c);
       }
@@ -839,6 +855,7 @@ export function apply(room: Room, memberId: string, cmd: Command): Result {
       Object.assign(c, cmd.patch, { id: c.id });
       if ('loot' in cmd.patch) { const l = cleanLoot(cmd.patch.loot); if (l) c.loot = l; else delete c.loot; }
       if ('attacks' in cmd.patch) { const a = cleanAttacks(cmd.patch.attacks); if (a) c.attacks = a; else delete c.attacks; }
+      if ('portrait' in cmd.patch) { const p = cleanPortrait(cmd.patch.portrait); if (p) c.portrait = p; else delete c.portrait; }
       if (wasHidden && !c.hidden && phaseOf(e) !== 'prep') pushLog(r, { kind: 'reveal', targetId: c.id, target: c.name });
       if (c.kind === 'pc' && c.ownerId && ('hp' in cmd.patch || 'temp' in cmd.patch) && c.hp != null) effects.push({ to: c.ownerId, ops: [{ op: 'setHp', hp: c.hp, temp: c.temp }] });
       if (!e.begun) r.snapshots = [snap(r)];

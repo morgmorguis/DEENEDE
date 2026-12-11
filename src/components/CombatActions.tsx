@@ -15,6 +15,7 @@ import { MagicSummary } from './MagicSummary';
 import { L, T, type Tr } from '../i18n';
 import { attackText, combatAttacks } from '../party/combatAttacks';
 import { DAMAGE_TYPES } from '../rules/srd';
+import { PortraitImg } from './Portrait';
 
 const r = (es: string, en: string): Tr => ({ es, en });
 
@@ -70,7 +71,7 @@ const STATE_SHORT: Record<string, Tr> = {
 export function TargetChip({ c, on, onClick, children }: { c: CombatantView; on: boolean; onClick: () => void; children?: React.ReactNode }) {
   return (
     <button className={`target-chip ${c.kind === 'monster' ? 'enemy' : 'ally'} ${on ? 'on' : ''} ${c.state === 'down' ? 'down' : ''}`} style={c.color ? { borderColor: c.color, color: c.color } : undefined} onClick={onClick}>
-      {c.color && <span className="po-color" style={{ background: c.color }} />}{c.kind === 'pc' ? '🛡️ ' : c.kind === 'npc' ? '🤝 ' : ''}{c.name}
+      {c.portrait ? <span className="chip-portrait" style={c.color ? { borderColor: c.color } : undefined}><PortraitImg portrait={c.portrait} state={c.state} /></span> : c.color && <span className="po-color" style={{ background: c.color }} />}{c.kind === 'pc' ? '🛡️ ' : c.kind === 'npc' && !c.portrait ? '🤝 ' : ''}{c.name}
       <small>{c.hp != null ? ` ${c.hp}/${c.hpMax ?? '?'}` : STATE_SHORT[c.state] ? ` · ${L(STATE_SHORT[c.state])}` : ''}</small>{children}
     </button>
   );

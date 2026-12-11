@@ -3,6 +3,20 @@
 Todos los cambios de la app, del más reciente al más antiguo. Las versiones siguen el orden en que se
 publicaron los APK en GitHub Actions.
 
+## 0.35.0 · 11 dic 2026 — Retratos de los enemigos
+
+**Combate**
+- **Cada enemigo tiene cara**: en el orden de turnos su bolita lleva un **retrato pintado** (estilo de fantasía oscura) en vez del icono. Lo ven el DM, los jugadores, la vista para la tele y la lista de objetivos al atacar.
+- **Versión herida**: cuando un enemigo queda **ensangrentado** (o cae), su retrato cambia por el mismo con heridas, sangre y la ropa rota.
+- **Se pone solo**: al meter enemigos en el combate (del bestiario, de tus personajes o de un encuentro) cada uno recibe un retrato que encaja con lo que es («Bandido orco», «Esqueleto», «Lobo»…) y **sin repetir**: tres goblins, tres caras distintas.
+
+**DM**
+- **Biblioteca de 748 retratos**: 9 razas (humanos, elfos, drows, enanos, medianos, gnomos, orcos, tieflings y dracónidos) con hasta 10 papeles cada una (guerrero, caballero, bárbaro, bandido, explorador, mago, sectario, sacerdote, druida y bardo), y 20 grupos de criaturas: goblins, hobgoblins, osgos, kobolds, gnolls, hombres lagarto, sahuagin, licántropos, no muertos, bestias, gigantes, infernales, dragones, monstruos, aberraciones, elementales, constructos, feéricos y cienos. Incluye a **Boblin**, el goblin de la olla.
+- **Elegir o cambiar el retrato**: toca un enemigo del combate → **Elegir / Cambiar**. Pestañas **Sugeridos**, **Biblioteca** (por raza y papel o por tipo de criatura, con filtro hombres/mujeres) y **Míos**; **🎲 Uno al azar** y **🎲 Otro parecido**.
+- **Sube tus propios retratos**: en «Míos» → **📤 Subir**, encuadra la cara con el zoom y guárdala. Se quedan en tu dispositivo para usarlos cuando quieras; herido se tiñe de rojo.
+- **También en lo preparado**: en **Personajes** cada aliado o enemigo puede llevar su retrato, y en **Encuentros** cada fila tiene su botón 🖼️ (si no eliges ninguno, se pone uno al meterlo en el combate).
+- **«Sin color»** en el editor de un combatiente ya quita el color de verdad.
+
 ## 0.34.0 · 7 dic 2026 — Herramientas de combate del DM, resumen con la IA del PC y nube en reposo
 
 **Combate (DM)**

@@ -1629,3 +1629,24 @@ html[data-design='retro'] :is(.grim-entry, .grim-toc-ch, .drawer.grimoire, .grim
 }
 /* Rasgo gastado en la hoja (lo marca el DM o el jugador; vuelve con el descanso) */
 .p-used { align-self: center; background: none; border: 1px dashed #b5651d; border-radius: 6px; color: #8a4a12; font-size: 11px; font-weight: 700; padding: 2px 6px; cursor: pointer; white-space: nowrap; }
+
+/* Retratos de enemigos (bolita del combate y selector del DM) */
+.po-icon.has-portrait { width: 44px; height: 44px; vertical-align: middle; }
+span.po-icon.has-portrait { cursor: default; }
+.portrait-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.portrait-img.tinted { filter: sepia(.5) saturate(2.2) hue-rotate(-25deg) brightness(.8); }
+.portrait-row { display: flex; gap: 12px; align-items: center; margin: 8px 0; }
+.portrait-row-btns { display: grid; gap: 4px; }
+.portrait-big { width: 72px; height: 72px; border-radius: 50%; overflow: hidden; border: 2px solid var(--gold); background: var(--card); padding: 0; display: grid; place-items: center; cursor: pointer; flex: none; font-size: 28px; }
+.portrait-filters { display: grid; gap: 6px; margin-top: 8px; }
+.portrait-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; margin-top: 10px; max-height: 50vh; overflow-y: auto; padding: 4px; }
+.portrait-cell { position: relative; aspect-ratio: 1; border-radius: 50%; overflow: hidden; padding: 0; border: 2px solid var(--line); background: var(--card); cursor: pointer; }
+.portrait-cell.on { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+.portrait-cell img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.portrait-cell.mine { overflow: visible; cursor: default; }
+.portrait-cell.mine .portrait-pick { width: 100%; height: 100%; padding: 0; border: 0; border-radius: 50%; overflow: hidden; background: none; cursor: pointer; }
+.portrait-del { position: absolute; top: -4px; right: -4px; width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--card2); color: var(--red); font-size: 12px; cursor: pointer; }
+.portrait-crop-view { width: 160px; height: 160px; border-radius: 50%; display: block; margin: 0 auto 8px; border: 2px solid var(--gold); }
+.chip-portrait { display: inline-block; width: 28px; height: 28px; margin: -4px 0 -4px -6px; border-radius: 50%; overflow: hidden; border: 2px solid var(--line); flex: none; }
+.tv-portrait { display: inline-block; width: 2.2em; height: 2.2em; border-radius: 50%; overflow: hidden; vertical-align: middle; border: 3px solid var(--gold); margin-right: .2em; }
+.portrait-mini { width: 36px; height: 36px; flex: none; padding: 0; border-radius: 50%; overflow: hidden; border: 2px solid var(--line); background: var(--card); display: grid; place-items: center; cursor: pointer; font-size: 16px; }

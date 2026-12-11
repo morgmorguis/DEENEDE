@@ -77,7 +77,7 @@ No uses `npx cap open android`: abre Android Studio y se queda esperando.
 
 ## Estado y notas que no se ven en el código
 
-- Versión **0.34.0** (7 dic 2026). Lo que hace cada versión está en `CHANGELOG.md` (lee solo la entrada que necesites).
+- Versión **0.35.0** (11 dic 2026). Lo que hace cada versión está en `CHANGELOG.md` (lee solo la entrada que necesites).
 - Turnos: el servidor solo acepta `act` en tu turno o como reacción (una por ronda); `nextTurn`, solo el DM o el dueño del turno.
 - Fases del combate compartido (`Encounter.phase`): `prep` (el DM prepara a solas; `viewFor` se lo oculta a los demás y no se anotan
   las entradas en el registro), `setup` (lanzado con `launch`: aviso que el jugador acepta con `accept` y antesala con «Listo»; empieza
@@ -193,4 +193,13 @@ No uses `npx cap open android`: abre Android Studio y se queda esperando.
   (`garabato/<ref>`), solo los ve quien dibuja.
 - Emojis propios (en pruebas): `scripts/arte/emojis.py` genera candidatos y `--procesar` deja `public/emoji/<código>.png` y una hoja
   de muestra. Las imágenes claras (pergamino, plumas blancas) pierden relleno al quitar el fondo blanco: mejor tonos medios.
+- Retratos de enemigos (0.35.0): `Combatant.portrait` = id de la biblioteca (`public/retratos/<id>.webp` y
+  `<id>-herido.webp`, 192 px, cara centrada; lista en `src/party/portraitIds.ts`, generada) o imagen propia del DM (data URL
+  ≤24 KB; sin versión herida, se tiñe de rojo). Catálogo, nombres y sugerencias en `src/party/portraits.ts` (raza → papel con
+  género h/m, o grupo → criatura); `givePortrait` en room.ts pone uno al crear enemigos/aliados (por `monster` o por el nombre,
+  sin repetir). Con `bloodied`/`down` se ve el herido. Selector del DM en `src/components/Portrait.tsx` (sugeridos, biblioteca,
+  míos en localStorage `di-en-di-retratos-propios`). Quitar = mandar `portrait: ''` (undefined no viaja en JSON).
+  `RosterEntry.portrait` y `EncounterEntry.portrait` (elegidos de antemano) pasan al combate; si no hay, `givePortrait`.
+  También se ven en la vista de la tele (`TvView`) y en los objetivos (`TargetChip`).
+  Los retratos se hacen con `scripts/arte/retratos.py` (lista en `retratos_lista.py`) y se copian con `retratos_app.py`.
 - Ideas o tareas pendientes: apúntalas aquí.

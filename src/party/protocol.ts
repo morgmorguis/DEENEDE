@@ -130,6 +130,8 @@ export interface Combatant {
   loot?: CarriedLoot;
   /** Ataques y armas que el DM le pone (solo los ve el DM) */
   attacks?: CombatAttack[];
+  /** Retrato de la bolita: id de la biblioteca (public/retratos, ver src/party/portraits.ts) o imagen propia del DM (data URL pequeño) */
+  portrait?: string;
 }
 
 /** Ataque o arma de un enemigo o aliado del DM: nombre, bonificador de ataque, daño y tipo de daño */
@@ -198,6 +200,8 @@ export interface RosterEntry {
   attacks?: string;
   equipment?: string;
   color?: string;
+  /** Retrato para la bolita (si no hay, se elige uno al meterlo en el combate) */
+  portrait?: string;
 }
 
 /** Enemigo dentro de un encuentro preparado */
@@ -216,6 +220,8 @@ export interface EncounterEntry {
   notes?: string;
   /** Lo que lleva cada uno de ellos */
   loot?: CarriedLoot;
+  /** Retrato para todos los de esta entrada (si no hay, cada uno lleva uno distinto que encaje) */
+  portrait?: string;
 }
 
 /** Combate que el DM prepara antes de jugarlo, o lista de enemigos posibles de un lugar («Taberna Malandra») */

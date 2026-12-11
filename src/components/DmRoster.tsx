@@ -19,6 +19,7 @@ import { uid } from '../rules/factory';
 import { fmt } from '../rules/calc';
 import { Modal, Section } from './common';
 import { L, T } from '../i18n';
+import { PortraitButton, PortraitRow } from './Portrait';
 
 const goCombat = () => window.dispatchEvent(new CustomEvent('dnd-tab', { detail: 'dmcombat' }));
 const lootLine = (l?: EncounterEntry['loot']) => (l ? [hasCoins(l.coins) ? coinsText(l.coins!) : '', ...(l.items ?? []).map(itemLine)].filter(Boolean).join(' · ') : '');
@@ -63,6 +64,7 @@ function EntryModal({ entry, onClose }: { entry: RosterEntry; onClose: () => voi
         </select>
       </label>
       <label className="field">{T('Nombre', 'Name')}<input value={f.name} autoFocus onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+      <PortraitRow auto portrait={f.portrait} monster={f.monster} name={f.name.trim() || T('PNJ', 'NPC')} onChange={(p) => setF({ ...f, portrait: p })} />
       <div className="grid2">
         <label className="field">{T('Nivel o VD', 'Level or CR')}<input value={f.level} placeholder={T('5 · VD 1/2', '5 · CR 1/2')} onChange={(e) => setF({ ...f, level: e.target.value })} /></label>
         <label className="field">{T('PG máximos', 'Max HP')}<input type="number" value={f.hpMax ?? ''} onChange={(e) => setF({ ...f, hpMax: num(e.target.value) })} /></label>
@@ -186,6 +188,7 @@ function EncounterModal({ encounter, onClose }: { encounter: PreparedEncounter; 
       {f.entries.map((x, i) => (
         <div key={x.id} className="enc-entry" style={x.color ? { borderLeft: `5px solid ${x.color}` } : undefined}>
           <div className="row">
+            <PortraitButton portrait={x.portrait} monster={x.monster} name={x.name.trim() || T('Enemigo', 'Enemy')} onChange={(p) => setEntry(i, { portrait: p })} />
             <input className="grow" value={x.name} onChange={(e) => setEntry(i, { name: e.target.value })} />
             <label className="small">×<input type="number" min={1} max={20} value={x.count} className="num-small" onChange={(e) => setEntry(i, { count: Math.max(1, Math.min(20, Number(e.target.value) || 1)) })} /></label>
             <button className="btn small" aria-label={T('Quitar', 'Remove')} onClick={() => setF({ ...f, entries: f.entries.filter((_, j) => j !== i) })}>✕</button>

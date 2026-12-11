@@ -20,6 +20,7 @@ import { MagicSummary } from './MagicSummary';
 import { MemberSheetModal } from './SheetViewer';
 import { AttacksEditor, CombatantSheetModal } from './CombatantSheet';
 import { PartyKills } from './PartyKills';
+import { PortraitImg, PortraitRow } from './Portrait';
 import { TurnPanel, actionName } from './CombatActions';
 import { lastCombat, localNarrative, storyTranscript } from '../party/narrative';
 import { splitStory } from '../party/storyPrompt';
@@ -599,11 +600,12 @@ function DmCombatantModal({ c, onClose, onSheet }: { c: CombatantView; onClose: 
         </div>
       )}
       <label className="field">{T('Nombre', 'Name')}<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+      {c.kind !== 'pc' && <PortraitRow portrait={c.portrait} state={c.state} monster={c.monster} name={f.name.trim() || c.name} onChange={(p) => send({ t: 'update', id: c.id, patch: { portrait: p ?? '' } })} />}
       {c.kind !== 'pc' && (
         <div className="color-row">
           <span className="small muted">{T('Color (lo ven los jugadores)', 'Color (players see it)')}</span>
           {ENEMY_COLORS.map((col) => <button key={col} className={`color-dot ${c.color === col ? 'on' : ''}`} style={{ background: col }} aria-label={col} onClick={() => send({ t: 'update', id: c.id, patch: { color: col } })} />)}
-          <button className="color-dot none" aria-label={T('Sin color', 'No color')} onClick={() => send({ t: 'update', id: c.id, patch: { color: undefined } })}>✕</button>
+          <button className="color-dot none" aria-label={T('Sin color', 'No color')} onClick={() => send({ t: 'update', id: c.id, patch: { color: '' } })}>✕</button>
         </div>
       )}
       <div className="grid3">
@@ -863,9 +865,11 @@ function OrderList({ view, onEdit, onSheet }: { view: RoomView; onEdit?: (c: Com
           <li key={c.id} className={`${c.kind} ${active ? 'active' : ''} ${mine ? 'mine' : ''} ${c.state === 'down' ? 'down' : ''} ${c.hidden ? 'hidden' : ''}`} style={c.color ? { borderLeft: `6px solid ${c.color}` } : undefined} onClick={() => dm && onEdit?.(c)}>
             <span className="po-init">{c.initiative ?? '–'}</span>
             <span className="po-name" style={c.color ? { color: c.color } : undefined}>{dm && onSheet ? (
-              <button className="po-icon" title={T('Resumen de su ficha', 'Sheet summary')} aria-label={T(`Resumen de la ficha de ${c.name}`, `${c.name}’s sheet summary`)} onClick={(ev) => { ev.stopPropagation(); onSheet(c); }}>
-                {c.kind === 'pc' && view.members.find((m) => m.id === c.ownerId)?.summary?.face ? <img src={view.members.find((m) => m.id === c.ownerId)!.summary!.face} alt="" /> : kindIcon(c)}
+              <button className={`po-icon ${c.portrait ? 'has-portrait' : ''}`} style={c.portrait && c.color ? { borderColor: c.color } : undefined} title={T('Resumen de su ficha', 'Sheet summary')} aria-label={T(`Resumen de la ficha de ${c.name}`, `${c.name}’s sheet summary`)} onClick={(ev) => { ev.stopPropagation(); onSheet(c); }}>
+                {c.portrait ? <PortraitImg portrait={c.portrait} state={c.state} /> : c.kind === 'pc' && view.members.find((m) => m.id === c.ownerId)?.summary?.face ? <img src={view.members.find((m) => m.id === c.ownerId)!.summary!.face} alt="" /> : kindIcon(c)}
               </button>
+            ) : c.portrait ? (
+              <span className="po-icon has-portrait" style={c.color ? { borderColor: c.color } : undefined}><PortraitImg portrait={c.portrait} state={c.state} /></span>
             ) : kindIcon(c)} {c.name}{c.hidden && <span className="hidden-tag">🙈 {T('oculto', 'hidden')}</span>}{active && <span className="bubble-turn">{T('turno', 'turn')}</span>}</span>
             <span className="po-hp">
               {c.hp != null && <b>❤️ {hpText(c)}</b>}
@@ -1351,7 +1355,7 @@ export function TvView() {
             return (
               <li key={c.id} className={`${c.kind} ${c.id === e.currentId ? 'active' : ''} ${c.state === 'down' ? 'down' : ''}`}>
                 <span className="tv-init">{c.initiative ?? '–'}</span>
-                <span className="tv-name">{kindIcon(c)} {c.name}</span>
+                <span className="tv-name">{c.portrait ? <span className="tv-portrait" style={c.color ? { borderColor: c.color } : undefined}><PortraitImg portrait={c.portrait} state={c.state} /></span> : kindIcon(c)} {c.name}</span>
                 <span className="tv-hp">{c.hp != null ? `❤️ ${hpText(c)}` : <StateBadge state={c.state} />}</span>
                 <span className="tv-conds">
                   {sum?.concentration && <span className="cond-chip conc">🧠 {sum.concentration}</span>}

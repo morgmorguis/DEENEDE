@@ -22,6 +22,11 @@ Una línea por archivo: tamaño, para qué sirve (su primer comentario) y qué e
 - `iconos.py` 4 KB
 - `iconos_procesar.py` 8 KB
 - `procesar.py` 3 KB
+- `prueba_boblin.py` 2 KB
+- `retratos.py` 34 KB
+- `retratos_app.py` 2 KB
+- `retratos_estilos.py` 9 KB
+- `retratos_lista.py` 37 KB
 
 ## scripts/posters/
 
@@ -90,8 +95,9 @@ Una línea por archivo: tamaño, para qué sirve (su primer comentario) y qué e
 - `Manual.tsx` 1 KB — Manual de la app (la guía ilustrada) dentro de una ventana a pantalla completa. · exporta: ManualViewer
 - `Notes.tsx` 29 KB · exporta: openNotesAt, NotesDrawer
 - `OriginPicker.tsx` 12 KB — «Origen y habilidades»: elecciones de nivel 1 según trasfondo, clase y especie. Solo muestra lo que se puede escoger, avisa cuando dos fuentes dan la misma… · exporta: OriginPicker
-- `Party.tsx` 106 KB ⚠️ — Pestaña «Partida»: unirse a la partida del DM, ver la party, jugar el combate compartido por turnos, consultar el registro y (si eres el DM) organizarlo… · exporta: ENEMY_COLORS, StateBadge, isDmEntry, DmLogin, logLine, MiniLog, combatReport, saveCombatReport, CombatReportModal, TurnBanner, setPrepFocus, EncounterInvite… (+4)
+- `Party.tsx` 107 KB ⚠️ — Pestaña «Partida»: unirse a la partida del DM, ver la party, jugar el combate compartido por turnos, consultar el registro y (si eres el DM) organizarlo… · exporta: ENEMY_COLORS, StateBadge, isDmEntry, DmLogin, logLine, MiniLog, combatReport, saveCombatReport, CombatReportModal, TurnBanner, setPrepFocus, EncounterInvite… (+4)
 - `PartyKills.tsx` 2 KB — Kill count del grupo a la vista de todos: un apartado por personaje (jugadores y aliados, como Boblin) con su total y sus bajas. · exporta: PartyKills
+- `Portrait.tsx` 15 KB — Retrato de un enemigo en la bolita del combate (normal o herido) y selector del DM: sugeridos, biblioteca por raza → papel o criatura, al azar, y retratos… · exporta: PortraitImg, CustomPortrait, PortraitPicker, PortraitButton, PortraitRow
 - `Rolls.tsx` 17 KB — Tiradas de la mesa: el DM pide tiradas (salvación, habilidad o característica, con CD y en secreto si quiere) y tira sus dados; al jugador le sale el aviso… · exporta: RollAskForm, DmRollsSection, RollLog, RollPrompt, PendingRolls
 - `Rules.tsx` 6 KB · exporta: RulesTab
 - `Settings.tsx` 19 KB · exporta: SettingsTab
@@ -132,10 +138,12 @@ Una línea por archivo: tamaño, para qué sirve (su primer comentario) y qué e
 - `myGames.ts` 5 KB — «Mis partidas»: las que el DM crea en la nube desde la app (su clave queda en este dispositivo) y la copia automática de cada una, para restaurarla si la… · exporta: MyGame, EXPIRE_DAYS, myGames, rememberGame, patchGame, forgetGame, isMyGame, NewGameError, createGame, gameExists, loadBackup, scheduleBackup… (+1)
 - `narrative.ts` 16 KB — Resumen narrativo de un combate a partir de su registro: sin IA (frases generadas aquí) o con IA (se prepara el registro en texto para que Claude lo cuente… · exporta: lastCombat, combatTranscript, BlowSize, blowSize, storyName, storyTranscript, localNarrative
 - `phrases.ts` 5 KB — Frases para el aviso de «¡Comienza un encuentro!»: sale una al azar cada vez que el DM lanza un combate. · exporta: COMBAT_PHRASES, randomCombatPhrase
+- `portraitIds.ts` 16 KB — Ids de los retratos de enemigos de public/retratos (generado por scripts/arte/retratos_app.py; no editar a mano) · exporta: PORTRAIT_IDS
+- `portraits.ts` 18 KB — Retratos de enemigos para la bolita del combate: catálogo por raza → papel y por criatura, sugerencia según el monstruo del bestiario o el nombre, elección… · exporta: Tr, PORTRAIT_RACES, PORTRAIT_ROLES, PORTRAIT_GROUPS, PORTRAIT_KINDS, PORTRAIT_SET, portraitParts, portraitsWith, portraitTree, portraitLabel, suggestPortraits, pickPortrait… (+5)
 - `protocol.ts` 24 KB — Protocolo de la partida compartida (modo party): tipos que comparten la app y el servidor. · exporta: Role, CombatantKind, PcSummary, IMAGE_CATEGORIES, ImageCategory, isImageCategory, SharedImage, Chronicle, RoomSettings, TimedCondition, Counter, Member… (+37)
 - `recap.ts` 5 KB — «En la sesión anterior…»: junta lo que pasó en la última sesión (combates, bajas, crónicas, botín, misiones y PNJ) para que el DM lo comparta al empezar la… · exporta: lastSessionRange, RecapMaterial, recapMaterial, recapIsEmpty, localRecap, recapTranscript
 - `rolls.ts` 5 KB — Tiradas que pide el DM: nombre de la tirada, bonificador del personaje, tirarla con la app o con el dado físico, y el registro de tiradas del grupo… · exporta: askLabel, askKind, askBonus, askContext, rollAsk, manualAsk, RollLine, rollLines, beats, pendingAsks
-- `room.ts` 51 KB ⚠️ — Lógica de la partida compartida. Funciones puras: el servidor guarda una `Room`, le aplica los comandos de cada cliente y envía a cada uno solo lo que puede… · exporta: StoredMember, Room, Effect, Result, cleanMods, cleanGift, cleanLoot, rid, newCode, enterError, canEnter, createRoom… (+17)
+- `room.ts` 53 KB ⚠️ — Lógica de la partida compartida. Funciones puras: el servidor guarda una `Room`, le aplica los comandos de cada cliente y envía a cada uno solo lo que puede… · exporta: StoredMember, Room, Effect, Result, cleanMods, cleanGift, cleanLoot, rid, newCode, enterError, canEnter, createRoom… (+17)
 - `rosterAttacks.ts` 2 KB — Ataques de los personajes preparados del DM: se guardan como texto, un ataque por línea (compatible con lo antiguo). · exporta: splitAttacks, joinAttacks, attacksNote, cleanAttacks
 - `storyPrompt.ts` 4 KB — Instrucciones para que una IA cuente un combate como una historia corta y sin números. Las usan la versión con Claude (en la app) y la IA local del PC del… · exporta: StoryScene, StoryLang, storyPrompt, splitStory
 - `table.ts` 11 KB — Mesa del DM: tiradas que pide a los jugadores, sus propias tiradas, tablón de misiones y PNJ, tienda e Inspiración heroica. Funciones puras que usa… · exporta: TableResult, normalizeTable, cleanAsk, applyTable, markSession, tableView, isKnownNpcPortrait
@@ -185,6 +193,7 @@ Una línea por archivo: tamaño, para qué sirve (su primer comentario) y qué e
 - `src/party/__tests__/imageLibrary.test.ts`
 - `src/party/__tests__/lanCode.test.ts`
 - `src/party/__tests__/narrative.test.ts`
+- `src/party/__tests__/portraits.test.ts`
 - `src/party/__tests__/recap.test.ts`
 - `src/party/__tests__/room.test.ts`
 - `src/party/__tests__/rosterAttacks.test.ts`
