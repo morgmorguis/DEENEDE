@@ -3,7 +3,7 @@
 import type { Ability, Character, ProfLevel, Recharge } from '../types';
 import { L, T } from '../i18n';
 import { RESOURCE_NAMES, abilityShort, classById, pactSlotsFor, skillName, slotsFor } from './srd';
-import { abilityMods, armorClass, fmt as fmtSigned, mod, passivePerception, profBonus as profBonusOf, speed, spellSaveDc } from './calc';
+import { abilityMods, armorClass, fmt as fmtSigned, maxHp, mod, passivePerception, profBonus as profBonusOf, speed, spellSaveDc } from './calc';
 import { uid } from './factory';
 import { BOONS, FEATS, FIGHTING_STYLES, GAIN_SPELLS, INVOCATIONS, METAMAGIC, SUBCLASSES, levelEntry, rechargeOf, spellCounts, type Option } from './progression';
 import { SPELLS, findSpell } from './spells';
@@ -103,7 +103,6 @@ export function applyLevelUp(c: Character, ch: LevelUpChoices): Character {
   const conDelta = mod(next.abilities.con) - oldCon;
   const hpUp = Math.max(1, ch.hpGain) + conDelta * total + (boon?.id === 'fortitude' ? 40 : 0);
   next.hp.max = Math.max(1, c.hp.max + hpUp);
-  next.hp.current = Math.max(0, Math.min(next.hp.max, c.hp.current + hpUp));
 
   if (cls) {
     // Espacios de conjuro (también multiclase) y recursos de todas las clases
@@ -173,6 +172,8 @@ export function applyLevelUp(c: Character, ch: LevelUpChoices): Character {
   }
 
   for (const en of ch.spells ?? []) addDbSpell(next, en);
+  // La vida actual sube lo mismo que los PG máximos de verdad (con los extras por nivel, como la dote Duro)
+  next.hp.current = Math.max(0, Math.min(maxHp(next), c.hp.current + Math.max(0, maxHp(next) - maxHp(c))));
   return next;
 }
 
@@ -188,7 +189,7 @@ export function levelUpDiff(before: Character, after: Character): LevelUpDiff {
   const stats: LevelUpDiff['stats'] = [];
   const add = (label: string, a: string | number, b: string | number) => { if (String(a) !== String(b)) stats.push({ label, from: String(a), to: String(b) }); };
   add(T('Nivel', 'Level'), before.level, after.level);
-  add(T('PG máximos', 'Max HP'), before.hp.max, after.hp.max);
+  add(T('PG máximos', 'Max HP'), maxHp(before), maxHp(after));
   add(T('Dados de golpe', 'Hit Dice'), hitDiceText(before), hitDiceText(after));
   add(T('Bonificador por competencia', 'Proficiency Bonus'), fmtSigned(profBonusOf(before.level)), fmtSigned(profBonusOf(after.level)));
   for (const a of ABILITY_IDS) {

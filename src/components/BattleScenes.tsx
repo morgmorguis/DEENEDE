@@ -1,7 +1,7 @@
 // Pantallas grandes del combate compartido: la presentación «VS» cuando empiezan los turnos (el grupo a un lado,
 // los enemigos al otro y el nombre del encuentro) y la de «¡VICTORIA!» al terminar (bajas, PX y botín).
 // Las ve todo el mundo (DM, jugadores y la tele); salen del registro del combate, como los efectos de las bolitas.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { create } from 'zustand';
 import { useParty } from '../party/client';
 import type { CombatantView, LogEvent, RoomView } from '../party/protocol';
@@ -17,6 +17,33 @@ interface Kill { id: string; name: string; portrait?: string; by?: string }
 export type BattleScene =
   | { kind: 'versus'; key: number; title: string | null; party: Fighter[]; foes: Fighter[] }
   | { kind: 'victory'; key: number; outcome: 'win' | 'lose' | 'end'; title: string | null; kills: Kill[]; xp: number; pcs: number; loot: string[]; lootCount: number; player: boolean };
+
+/** PX del último combate para el jugador: se pueden sumar desde la victoria o desde «Fin del combate» (una sola vez) */
+const XP_KEY = 'dnd.combatXp';
+interface CombatXp { pending: { id: string; share: number } | null; added: string[] }
+const loadXp = (): CombatXp => { try { const x = JSON.parse(localStorage.getItem(XP_KEY) || 'null'); if (x && Array.isArray(x.added)) return x; } catch { /* sin datos */ } return { pending: null, added: [] }; };
+export const useCombatXp = create<CombatXp & { offer: (id: string, share: number) => void; add: () => void }>((set, get) => {
+  const save = (x: CombatXp) => { try { localStorage.setItem(XP_KEY, JSON.stringify(x)); } catch { /* sin espacio */ } set(x); };
+  return {
+    ...loadXp(),
+    offer: (id, share) => { const { added } = get(); save({ pending: { id, share }, added }); },
+    add: () => {
+      const { pending, added } = get();
+      if (!pending || added.includes(pending.id)) return;
+      useStore.getState().update((c) => { c.xp = Math.max(0, (c.xp ?? 0) + pending.share); });
+      save({ pending, added: [...added, pending.id].slice(-30) });
+    },
+  };
+});
+
+/** Botón «Sumar N PX a mi ficha» del último combate (nada si no hay PX que sumar) */
+export function CombatXpButton() {
+  const pending = useCombatXp((s) => s.pending);
+  const done = useCombatXp((s) => !!s.pending && s.added.includes(s.pending.id));
+  const add = useCombatXp((s) => s.add);
+  if (!pending || pending.share <= 0) return null;
+  return <button className="btn small primary" disabled={done} onClick={add}>{done ? T('✅ Sumados a tu ficha', '✅ Added to your sheet') : T(`➕ Sumar ${pending.share} PX a mi ficha`, `➕ Add ${pending.share} XP to my sheet`)}</button>;
+}
 
 export const useBattleScene = create<{ scene: BattleScene | null; show: (s: BattleScene) => void; close: () => void }>((set) => ({
   scene: null,
@@ -85,6 +112,8 @@ export function BattleFeed() {
     const end = fresh.find((ev) => ev.kind === 'end');
     if (end && before) {
       const scene = victoryScene(before, view, end);
+      // Los PX se ofrecen aunque no haya animaciones (el botón también está en «Fin del combate»)
+      if (scene.kind === 'victory' && scene.player && scene.xp > 0) useCombatXp.getState().offer(end.id, Math.floor(scene.xp / scene.pcs));
       if (scene.kind === 'victory' && scene.outcome === 'win') playSound(victoryFor(end.id));
       if (level !== 'off') show(scene);
       return;
@@ -128,8 +157,10 @@ export function BattleSceneFx() {
   const level = useFxLevel();
   useEffect(() => {
     if (!scene) return;
-    // La presentación se va sola; la victoria se queda un rato para leerla (o hasta que se toque)
-    const t = setTimeout(close, scene.kind === 'versus' ? 3600 : 12_000);
+    // La presentación se va sola; la victoria se queda un rato para leerla (o hasta que se toque).
+    // Si el jugador tiene PX por sumar, se queda hasta que pulse «Continuar» (para no perderlos)
+    const keep = scene.kind === 'victory' && scene.player && scene.xp > 0;
+    const t = keep ? undefined : setTimeout(close, scene.kind === 'versus' ? 3600 : 12_000);
     try { navigator.vibrate?.(scene.kind === 'versus' ? [80, 60, 140] : scene.outcome === 'win' ? [40, 40, 40, 40, 160] : [200]); } catch { /* sin vibración */ }
     return () => clearTimeout(t);
   }, [scene, close]);
@@ -152,15 +183,10 @@ export function BattleSceneFx() {
 }
 
 function Victory({ scene, level, close }: { scene: Extract<BattleScene, { kind: 'victory' }>; level: string; close: () => void }) {
-  const [added, setAdded] = useState(false);
   const share = Math.floor(scene.xp / scene.pcs);
   const big = scene.outcome === 'win' ? T('¡VICTORIA!', 'VICTORY!') : scene.outcome === 'lose' ? T('DERROTA…', 'DEFEAT…') : T('FIN DEL COMBATE', 'COMBAT OVER');
-  const addXp = () => {
-    useStore.getState().update((c) => { c.xp = Math.max(0, (c.xp ?? 0) + share); });
-    setAdded(true);
-  };
   return (
-    <div key={scene.key} className={`bs bs-victory ${scene.outcome} fx-${level}`} onClick={close} role="alert" aria-label={big}>
+    <div key={scene.key} className={`bs bs-victory ${scene.outcome} fx-${level}`} onClick={scene.player && scene.xp > 0 ? undefined : close} role="alert" aria-label={big}>
       {scene.outcome === 'win' && <div className="bs-rays" />}
       {scene.outcome === 'win' && level === 'full' && <div className="bs-confetti">{Array.from({ length: 26 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${0.4 + (i % 9) * 0.13}s`, ['--h' as string]: `${(i * 47) % 360}` }} />)}</div>}
       <div className="bs-card" onClick={(e) => e.stopPropagation()}>
@@ -183,14 +209,13 @@ function Victory({ scene, level, close }: { scene: Extract<BattleScene, { kind: 
           <section className="bs-row" style={{ animationDelay: '1.1s' }}>
             <h4>🏆 {scene.xp} {T('PX', 'XP')}</h4>
             {scene.pcs > 1 && <p className="small">{T(`${share} PX para cada uno (${scene.pcs} personajes)`, `${share} XP each (${scene.pcs} characters)`)}</p>}
-            {scene.player && <button className="btn small primary" disabled={added} onClick={addXp}>{added ? T('✅ Sumados a tu ficha', '✅ Added to your sheet') : T(`➕ Sumar ${share} PX a mi ficha`, `➕ Add ${share} XP to my sheet`)}</button>}
+            {scene.player && <CombatXpButton />}
           </section>
         )}
-        {(scene.loot.length > 0 || scene.lootCount > 0) && (
+        {scene.loot.length > 0 && (
           <section className="bs-row" style={{ animationDelay: '1.4s' }}>
             <h4>💰 {T('Botín', 'Loot')}</h4>
-            {scene.loot.length ? scene.loot.map((l, i) => <p key={i} className="small">{l}</p>)
-              : <p className="small">{T('Los enemigos llevaban algo encima: el DM lo repartirá.', 'The enemies carried something: the DM will share it out.')}</p>}
+            {scene.loot.map((l, i) => <p key={i} className="small">{l}</p>)}
           </section>
         )}
         <button className="btn primary bs-go" onClick={close}>{T('Continuar', 'Continue')}</button>

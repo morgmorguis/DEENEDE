@@ -96,6 +96,7 @@ function Targets({ view, actor, multi, value, onChange, heal }: { view: RoomView
 }
 
 interface Weapon { name: string; bonus: number; dice: string; flat: number; type?: string }
+const PRONE = /derribad|prone/i;
 /** Resultado en cada objetivo: impacta, salva (mitad) o falla; y la cantidad si es distinta de la común */
 interface PerTarget { res: 'hit' | 'half' | 'miss'; amount: string }
 
@@ -214,6 +215,11 @@ function ActionFlow({ view, actor, action, reaction, onClose }: { view: RoomView
     });
     else if (outcome === 'heal') targets.forEach((t) => sendAct('heal', t, amountFor(t) ?? 0));
     else (targets.length ? targets : [undefined]).forEach((t) => sendAct('other', t));
+    // Levantarse quita «Derribado»: del personaje en su ficha; de un enemigo o aliado, en el combate
+    if (action.id === 'levantarse') {
+      if (isPc) st.runCommands(null, [{ type: 'removeCondition', condition: 'derribado' }], [], true);
+      else if (actor.conditions?.some((x) => PRONE.test(x.name))) send({ t: 'update', id: actor.id, patch: { conditions: actor.conditions.filter((x) => !PRONE.test(x.name)) } });
+    }
     const key = `${view.encounter.round}:${actor.id}`;
     const set = used.get(key) ?? new Set<ActionCost>();
     set.add(reaction ? 'reaction' : action.cost);

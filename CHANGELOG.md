@@ -10,9 +10,15 @@ publicaron los APK en GitHub Actions.
 - **«¡Tu turno!»** cae desde arriba con tu cara y un brillo.
 - **💥 20 natural**: si tiras con dados de verdad y escribes el total, marca este botón y el golpe cuenta como crítico (dobla los dados de daño).
 - **Presentación «VS»** al empezar los turnos: el grupo a un lado, los enemigos al otro con sus retratos y el nombre del encuentro.
-- **Pantalla de victoria** al terminar: **¡VICTORIA!** (o **DERROTA…** si cae todo el grupo) con las **bajas** y quién las tumbó, los **PX** de los enemigos derrotados (y cuántos tocan a cada uno, con un botón para sumarlos a tu ficha) y el **botín** (el DM ve qué es; los jugadores, que lo hay).
+- **Pantalla de victoria** al terminar: **¡VICTORIA!** (o **DERROTA…** si cae todo el grupo) con las **bajas** y quién las tumbó, los **PX** de los enemigos derrotados (y cuántos tocan a cada uno, con un botón para sumarlos a tu ficha) y el **botín** (solo el DM). Si tienes PX por sumar, la pantalla no se cierra sola, y el botón también está en «🏁 Fin del combate» (aunque tengas las animaciones en «Ninguna»); solo se suman una vez.
+- **Criaturas ocultas**: si una golpea (o falla, o tumba) a alguien que se ve, el jugador lo oye y lo ve al momento como «??? golpea a…», sin saber quién es; al revelarla, la línea pasa a decir su nombre y no se repite el golpe.
+- **A 0 PG**, en tu turno ya no salen las acciones: sale un botón grande para **tirar la salvación contra la muerte**, que queda en el registro del combate.
+- **Levantarse** quita «Derribado» (al jugador en su ficha y a enemigos y aliados en el combate).
+- **Empezar ya**: a quien aún no tenga iniciativa se le tira sola (1d20 + Destreza) y no se queda sin turno.
+- Un retrato que el servidor del PC aún no conoce (si la app es más nueva) ya no deja al enemigo sin cara.
 
 **Subir de nivel**
+- **Vida máxima bien calculada**: el diálogo, la tarjeta y la vida actual cuentan los extras por nivel (la dote Duro, la Dureza enana…). Antes la tarjeta decía «35 → 45» cuando eran «41 → 53». Lo mismo al cambiar el nivel a mano, en la antesala y en el orden de iniciativa.
 - **Pantalla de tu clase**: su color y su símbolo, el número de nivel subiendo y **tarjetas** con lo que ganas (PG, competencia, rasgos y conjuros nuevos), sobre un **fondo pintado** de cada una de las 12 clases.
 
 **Sonido**

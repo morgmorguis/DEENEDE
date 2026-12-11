@@ -9,7 +9,7 @@ import { mergeLoot, splitLoot } from '../party/encounterImport';
 import { NO_COINS, coinsText, hasCoins, itemLine } from '../rules/items';
 import { saveBackupFile } from '../backup';
 import { MONSTERS, searchMonsters, type MonsterInfo } from '../party/monsters';
-import { rollExpr, fmt, initiativeBonus } from '../rules/calc';
+import { rollExpr, fmt, initiativeBonus, maxHp } from '../rules/calc';
 import { Modal, Pips, Section } from './common';
 import { CONDITIONS } from '../rules/srd';
 import { encounterDifficulty } from '../party/difficulty';
@@ -22,6 +22,7 @@ import { AttacksEditor, CombatantSheetModal } from './CombatantSheet';
 import { PartyKills } from './PartyKills';
 import { PortraitImg, PortraitRow } from './Portrait';
 import { FxFloat, FxIcon } from './CombatFx';
+import { CombatXpButton } from './BattleScenes';
 import { TurnPanel, actionName } from './CombatActions';
 import { lastCombat, localNarrative, storyTranscript } from '../party/narrative';
 import { splitStory } from '../party/storyPrompt';
@@ -36,6 +37,7 @@ import { L, T, getLang, locale } from '../i18n';
 import { askOk, askText } from './Confirm';
 import { randomCombatPhrase } from '../party/phrases';
 import { uid } from '../rules/factory';
+import { deathSave } from '../rules/engine';
 import { openNotesAt } from './Notes';
 
 const STATE_LABEL: Record<HpState, [string, string, string]> = {
@@ -470,6 +472,7 @@ export function CombatReportModal({ view, onClose, ended }: { view: RoomView; on
   return (
     <Modal title={ended ? T('🏁 Fin del combate', '🏁 Combat over') : T('📜 Informe del combate', '📜 Combat report')} onClose={onClose}>
       {ended && <p className="small">{T('El combate ha terminado. Sigues conectado a la partida: vuelves a tu ficha y aquí tienes el registro completo.', 'The combat is over. You’re still connected to the game: you’re back on your sheet and here is the full log.')}</p>}
+      {ended && !dm && <div className="row"><CombatXpButton /></div>}
       <pre className="combat-report">{text}</pre>
       <div className="row wrap">
         {!dm && <button className="btn primary grow" disabled={saved} onClick={save}>📜 {saved ? (ended ? T('En tu diario → 🤝 Compartido conmigo', 'In your journal → 🤝 Shared with me') : T('Guardado', 'Saved')) : T('Guardar en mi diario', 'Save to my journal')}</button>}
@@ -755,7 +758,7 @@ function Lobby({ view }: { view: RoomView }) {
           <summary className="small">✏️ {T('Corregir vida antes de empezar', 'Fix HP before starting')}</summary>
           <div className="grid2">
             <label className="field">{T('PG actuales', 'Current HP')}
-              <input type="number" inputMode="numeric" value={c.hp.current} disabled={meReady} onChange={(ev) => update((x) => { x.hp.current = Math.max(0, Math.min(x.hp.max, Number(ev.target.value) || 0)); })} />
+              <input type="number" inputMode="numeric" value={c.hp.current} disabled={meReady} onChange={(ev) => update((x) => { x.hp.current = Math.max(0, Math.min(maxHp(x), Number(ev.target.value) || 0)); })} />
             </label>
             <label className="field">{T('PG temporales', 'Temp HP')}
               <input type="number" inputMode="numeric" value={c.hp.temp} disabled={meReady} onChange={(ev) => update((x) => { x.hp.temp = Math.max(0, Number(ev.target.value) || 0); })} />
@@ -816,7 +819,7 @@ function DmLobby({ view }: { view: RoomView }) {
       </ul>
       <p className="small muted">📨 {T('aviso enviado', 'invite sent')} · 👀 {T('en la antesala', 'in the antechamber')} · ✅ {T('listo', 'ready')}</p>
       <div className="row wrap">
-        <button className="btn primary grow" onClick={async () => { if (await askOk(T('¿Empezar ya, sin esperar a que estén todos listos? A quien no tenga iniciativa se le quedará sin turno hasta que la ponga.', 'Start now without waiting for everyone? Anyone without initiative will have no turn until they set it.'))) send({ t: 'begin' }); }}>⏩ {T('Empezar ya', 'Start now')}</button>
+        <button className="btn primary grow" onClick={async () => { if (await askOk(T('¿Empezar ya, sin esperar a que estén todos listos? A quien no tenga iniciativa se le tira sola (1d20 + su Destreza).', 'Start now without waiting for everyone? Anyone without initiative gets it rolled for them (1d20 + their Dexterity).'))) send({ t: 'begin' }); }}>⏩ {T('Empezar ya', 'Start now')}</button>
         <button className="btn" onClick={() => e.order.filter((c) => c.kind !== 'pc' && c.initiative == null).forEach((c) => send({ t: 'setInitiative', id: c.id, value: rollExpr('1d20').total + (c.initBonus ?? 0) }))}>🎲 {T('Iniciativa de monstruos', 'Monster initiative')}</button>
       </div>
     </Section>
@@ -824,6 +827,39 @@ function DmLobby({ view }: { view: RoomView }) {
 }
 
 /** Jugador fuera de su turno: mira, y puede usar una reacción por ronda */
+/** Salvaciones contra la muerte ya tiradas en este turno (ronda:id) */
+const deathRolled = new Set<string>();
+
+/**
+ * Turno de un personaje a 0 PG: en vez de las acciones, la salvación contra la muerte (queda en el registro
+ * para que la vean el DM y el grupo). Estable o muerto: solo se avisa.
+ */
+function DyingPanel({ view, me }: { view: RoomView; me: CombatantView }) {
+  const c = useSharedChar();
+  const send = useParty((s) => s.send);
+  const run = useStore((s) => s.runCommands);
+  const key = `${view.encounter.round}:${me.id}`;
+  const [, redraw] = useState(0);
+  if (c.hp.current > 0) return null;
+  if (c.dead) return <p className="warn">☠️ {T('Tu personaje ha muerto. Termina tu turno; el DM sabrá qué hacer.', 'Your character is dead. End your turn; the DM will know what to do.')}</p>;
+  if (c.stable) return <p className="hint">😮‍💨 {T('Estás Estable: a 0 PG e inconsciente, pero ya no tiras salvaciones. Termina tu turno.', 'You are Stable: unconscious at 0 HP, but you no longer roll saves. End your turn.')}</p>;
+  const rolled = deathRolled.has(key);
+  const roll = () => {
+    const r = 1 + Math.floor(Math.random() * 20);
+    const text = deathSave(c, r).lines.join(' ');
+    run(null, [{ type: 'deathSave', roll: r }]);
+    send({ t: 'act', actorId: me.id, kind: 'other', text });
+    deathRolled.add(key);
+    redraw((n) => n + 1);
+  };
+  return (
+    <div className="dying-panel">
+      <p className="warn">💀 {T(`Estás inconsciente a 0 PG (${c.deathSaves.success}✓ ${c.deathSaves.fail}✗). En tu turno solo puedes tirar la salvación contra la muerte: 10 o más es un éxito; con 3 éxitos te estabilizas y con 3 fallos mueres.`, `You are unconscious at 0 HP (${c.deathSaves.success}✓ ${c.deathSaves.fail}✗). On your turn you can only roll your Death Saving Throw: 10 or more is a success; 3 successes stabilize you and 3 failures kill you.`)}</p>
+      <button className="btn primary full big" disabled={rolled} onClick={roll}>💀 {rolled ? T('Salvación tirada: termina tu turno', 'Save rolled: end your turn') : T('Tirar salvación contra la muerte', 'Roll Death Saving Throw')}</button>
+    </div>
+  );
+}
+
 function Spectator({ view, me }: { view: RoomView; me: CombatantView }) {
   const [react, setReact] = useState(false);
   const usedReaction = me.reactionRound === view.encounter.round;
@@ -1036,6 +1072,9 @@ function SharedCombat({ view }: { view: RoomView }) {
   const myPc = e.order.find((c) => c.kind === 'pc' && c.ownerId === view.you.id);
   const cur = e.order.find((c) => c.id === e.currentId);
   const myTurn = !!cur && !!myPc && cur.id === myPc.id;
+  const myChar = useSharedChar();
+  // A 0 PG, en su turno solo tira la salvación contra la muerte
+  const dying = !dm && !!myPc && myChar.hp.current === 0;
   const accepted = e.accepted.includes(view.you.id) || e.ready.includes(view.you.id);
   const prepare = async () => {
     const title = await askText(T('Nombre del encuentro (lo verán los jugadores al lanzarlo; puedes dejarlo vacío)', 'Encounter name (players see it when it’s launched; can be empty)'), '', T('Taberna Malandra', 'Rascal Tavern'), true);
@@ -1102,7 +1141,8 @@ function SharedCombat({ view }: { view: RoomView }) {
       {e.phase === 'running' && (
         <Section className="turn-section" title={cur ? (myTurn ? T('⚔️ ¡Tu turno!', '⚔️ Your turn!') : T(`Turno de ${cur.name}`, `${cur.name}’s turn`)) : T('Turno', 'Turn')}>
           {dm && <DmTurn view={view} />}
-          {!dm && myPc && myTurn && (
+          {!dm && myPc && myTurn && <DyingPanel view={view} me={myPc} />}
+          {!dm && myPc && myTurn && !dying && (
             <>
               <TurnPanel view={view} actor={myPc} />
               <details className="mt cons-details">

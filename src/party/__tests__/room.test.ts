@@ -655,3 +655,47 @@ describe('mejoras de la sesión 6', () => {
     expect(apply(s.room, s.dm, { t: 'sheetUse', memberId: s.p1, use: { kind: 'nada' as never, name: 'x' } }).error).toBe('no-target');
   });
 });
+
+describe('arreglos de la prueba de combate 0.36', () => {
+  it('el golpe de una criatura oculta le llega al jugador sin decir quién fue; sus otras acciones no', () => {
+    const s = setup();
+    s.run(s.dm, { t: 'start' });
+    s.run(s.dm, { t: 'add', combatants: [{ name: 'Lobo', kind: 'monster', hpMax: 11, initiative: 30, hidden: true }] });
+    const ids = Object.fromEntries(s.room.encounter.order.map((c) => [c.name, c.id]));
+    s.run(s.dm, { t: 'setInitiative', id: ids.Thalia, value: 20 });
+    s.run(s.dm, { t: 'setInitiative', id: ids.Brakka, value: 10 });
+    s.run(s.dm, { t: 'begin' });
+    s.run(s.dm, { t: 'act', actorId: ids.Lobo, kind: 'hit', targetId: ids.Brakka, amount: 7, weapon: 'Mordisco' });
+    s.run(s.dm, { t: 'act', actorId: ids.Lobo, kind: 'other', action: 'esquivar' });
+    const pv = viewFor(s.room, s.p2)!;
+    const hit = pv.log.find((ev) => ev.kind === 'hit')!;
+    expect(hit).toMatchObject({ actor: '???', targetId: ids.Brakka, amount: 7 });
+    expect(hit.actorId).toBeUndefined();
+    expect(JSON.stringify(pv)).not.toContain('Lobo');
+    expect(JSON.stringify(pv)).not.toContain('Mordisco');
+    // El DM lo ve todo y, al revelarlo, el golpe sigue siendo el mismo evento (no se repite)
+    expect(viewFor(s.room, s.dm)!.log.find((ev) => ev.id === hit.id)!.actor).toBe('Lobo');
+    s.run(s.dm, { t: 'update', id: ids.Lobo, patch: { hidden: false } });
+    expect(viewFor(s.room, s.p2)!.log.find((ev) => ev.id === hit.id)!.actor).toBe('Lobo');
+  });
+
+  it('«Empezar ya» tira la iniciativa a quien no la tenga, también a los personajes', () => {
+    const s = setup();
+    s.run(s.dm, { t: 'start' });
+    s.run(s.dm, { t: 'begin' });
+    for (const c of s.room.encounter.order) expect(c.initiative).not.toBeNull();
+  });
+
+  it('un retrato que el servidor no conoce no borra el que había', () => {
+    const s = setup();
+    s.run(s.dm, { t: 'start' });
+    s.run(s.dm, { t: 'add', combatants: [{ name: 'Lobo', kind: 'monster', hpMax: 11, initiative: 1 }] });
+    const lobo = () => s.room.encounter.order.find((c) => c.name === 'Lobo')!;
+    const before = lobo().portrait;
+    expect(before).toBeTruthy(); // le pone uno solo al entrar
+    s.run(s.dm, { t: 'update', id: lobo().id, patch: { portrait: 'retrato-del-futuro-9' } });
+    expect(lobo().portrait).toBe(before);
+    s.run(s.dm, { t: 'update', id: lobo().id, patch: { portrait: undefined } });
+    expect(lobo().portrait).toBeUndefined();
+  });
+});

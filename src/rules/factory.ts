@@ -1,5 +1,5 @@
 import type { Ability, Character, Resource } from '../types';
-import { abilityMods, mod } from './calc';
+import { abilityMods, maxHp, mod } from './calc';
 import { CLASSES, DEFAULT_FOLDERS, RESOURCE_NAMES, SKILLS, classById, pactSlotsFor, slotsFor } from './srd';
 import { CLASS_PROFS } from './progression';
 import { L, T } from '../i18n';
@@ -184,7 +184,8 @@ export function levelUp(c: Character, newLevel: number): Character {
   const perLevel = cls.hitDie / 2 + 1 + mod(c.abilities.con);
   next.level = level;
   next.hp.max = Math.max(1, c.hp.max + gained * perLevel);
-  next.hp.current = Math.min(next.hp.max, Math.max(0, c.hp.current + gained * perLevel));
+  // La vida actual sube (o baja) lo mismo que los PG máximos de verdad, con los extras por nivel
+  next.hp.current = Math.min(maxHp(next), Math.max(0, c.hp.current + maxHp(next) - maxHp(c)));
   const slots = slotsFor(cls.caster, level);
   next.slots = slots.map((n, i) => ({ max: n, used: Math.min(n, c.slots[i]?.used ?? 0) }));
   if (cls.caster === 'pact') next.pactSlots = { ...pactSlotsFor(level), used: 0 };

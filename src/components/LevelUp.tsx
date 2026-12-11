@@ -5,7 +5,7 @@ import { useChar, useStore } from '../store';
 import type { Ability } from '../types';
 import { L, T } from '../i18n';
 import { ABILITIES, CLASSES, SKILLS, abilityShort } from '../rules/srd';
-import { fmt, mod, profBonus, rollExpr } from '../rules/calc';
+import { fmt, maxHp, mod, profBonus, rollExpr } from '../rules/calc';
 import { BOONS, FEATS, FIGHTING_STYLES, INVOCATIONS, METAMAGIC, RECHARGE_LABEL, SUBCLASSES, levelEntry, inClassList, type Option } from '../rules/progression';
 import { applyLevelUp, averageHitDie, levelUpDiff, newSpellAllowance, type LevelUpChoices } from '../rules/levelup';
 import { classLevelOf, classLevels, meetsReq, reqText, spellSlotsFor } from '../rules/multiclass';
@@ -244,6 +244,7 @@ function LevelUpBody({ onClose, target, setTarget }: { onClose: () => void; targ
             </div>
           )}
           <p className="lu-big">+{hpGain} {T('PG', 'HP')} <span className="muted small">({hpMode === 'avg' ? averageHitDie(hitDie) : rollValid ? rolled : '?'} {fmt(con)} CON)</span></p>
+          {c.level < 20 && <p className="small">❤️ {T(`PG máximos: ${maxHp(c)} → ${maxHp(preview)}`, `Max HP: ${maxHp(c)} → ${maxHp(preview)}`)}{maxHp(preview) - maxHp(c) !== hpGain ? T(' (con tus extras: rasgos, dotes, Constitución…)', ' (with your extras: features, feats, Constitution…)') : ''}</p>}
           <p className="hint">{T('Si subes la Constitución en este nivel, tus PG máximos aumentan además 1 por cada nivel.', 'If you raise Constitution at this level, your max HP also go up by 1 per level.')}</p>
         </Card>
 

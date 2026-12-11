@@ -188,8 +188,12 @@ function begin(r: Room) {
   e.phase = 'running';
   e.ready = [];
   e.begun = false;
-  // Los monstruos sin iniciativa la tiran ahora
-  for (const c of e.order) if (c.kind !== 'pc' && c.initiative == null) c.initiative = d20() + (c.initBonus ?? 0);
+  // Quien no tenga iniciativa la tira ahora: los monstruos con su bonificador y los personajes con su Destreza
+  // (si el DM empieza sin esperar a alguien, no se queda sin turno)
+  for (const c of e.order) {
+    if (c.initiative != null) continue;
+    c.initiative = d20() + (c.kind === 'pc' ? Math.floor(((c.dex ?? 10) - 10) / 2) : c.initBonus ?? 0);
+  }
   e.turn = 0;
   e.round = 1;
   sortOrder(e);
@@ -856,10 +860,17 @@ export function apply(room: Room, memberId: string, cmd: Command): Result {
       const c = e.order.find((x) => x.id === cmd.id);
       if (!c) return deny();
       const wasHidden = c.hidden;
+      const oldPortrait = c.portrait;
       Object.assign(c, cmd.patch, { id: c.id });
       if ('loot' in cmd.patch) { const l = cleanLoot(cmd.patch.loot); if (l) c.loot = l; else delete c.loot; }
       if ('attacks' in cmd.patch) { const a = cleanAttacks(cmd.patch.attacks); if (a) c.attacks = a; else delete c.attacks; }
-      if ('portrait' in cmd.patch) { const p = cleanPortrait(cmd.patch.portrait); if (p) c.portrait = p; else delete c.portrait; }
+      // Retrato: uno que no vale se descarta; pero si parece de la biblioteca y este servidor no lo conoce (la app es
+      // más nueva que él), se deja el que había en vez de quedarse sin retrato
+      if ('portrait' in cmd.patch) {
+        const p = cleanPortrait(cmd.patch.portrait);
+        const newerId = typeof cmd.patch.portrait === 'string' && /^[a-z0-9-]{3,60}$/.test(cmd.patch.portrait);
+        if (p) c.portrait = p; else if (newerId && oldPortrait) c.portrait = oldPortrait; else delete c.portrait;
+      }
       if (wasHidden && !c.hidden && phaseOf(e) !== 'prep') pushLog(r, { kind: 'reveal', targetId: c.id, target: c.name });
       if (c.kind === 'pc' && c.ownerId && ('hp' in cmd.patch || 'temp' in cmd.patch) && c.hp != null) effects.push({ to: c.ownerId, ops: [{ op: 'setHp', hp: c.hp, temp: c.temp }] });
       if (!e.begun) r.snapshots = [snap(r)];
@@ -937,6 +948,9 @@ export function secretIds(log: LogEvent[], order: { id: string; hidden?: boolean
   return ids;
 }
 
+/** Lo que hace una criatura oculta a alguien que se ve: les llega a los jugadores sin decir quién fue */
+const UNSEEN_ACTOR_KINDS = new Set<LogEvent['kind']>(['hit', 'miss', 'heal', 'down']);
+
 export function viewFor(raw: Room, memberId: string): RoomView | null {
   const room = normalizeRoom(clone(raw));
   const me = room.members.find((m) => m.id === memberId);
@@ -960,8 +974,12 @@ export function viewFor(raw: Room, memberId: string): RoomView | null {
       // De los enemigos no se ve la vida (salvo que el DM la muestre), pero sí cómo están: ileso, herido, ensangrentado, derrotado
       return { ...rest, hp: secret ? null : c.hp, hpMax: secret ? null : c.hpMax, temp: secret ? 0 : c.temp, ac: c.kind === 'pc' ? c.ac : null, initBonus: undefined, monster: undefined, cr: undefined, counters: undefined, attacks: undefined, state };
     });
+  // Lo que hace una criatura oculta no se ve, salvo cuando le pasa algo a alguien que sí se ve (un golpe, un fallo,
+  // una cura, una caída): entonces llega sin decir quién fue («???»), para que el jugador lo oiga y lo vea al momento
+  const unseenActor = (ev: LogEvent) => !!ev.actorId && hiddenIds.has(ev.actorId);
   const log = room.log
-    .filter((ev) => dm || ((!ev.actorId || !hiddenIds.has(ev.actorId)) && (!ev.targetId || !hiddenIds.has(ev.targetId))))
+    .filter((ev) => dm || ((!ev.targetId || !hiddenIds.has(ev.targetId)) && (!unseenActor(ev) || (!!ev.targetId && ev.targetId !== ev.actorId && UNSEEN_ACTOR_KINDS.has(ev.kind)))))
+    .map((ev) => (dm || !unseenActor(ev) ? ev : { ...ev, actorId: undefined, actor: '???', ownerId: undefined, action: undefined, weapon: undefined, spell: undefined, text: undefined, note: undefined }))
     .map((ev) => {
       if (dm) return ev;
       const tgt = ev.targetId ? e.order.find((c) => c.id === ev.targetId) : undefined;

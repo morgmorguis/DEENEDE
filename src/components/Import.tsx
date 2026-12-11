@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useChar, useStore } from '../store';
 import type { Character } from '../types';
 import { Modal, pickFiles } from './common';
-import { armorClass, fmt, mod } from '../rules/calc';
+import { armorClass, fmt, maxHp, mod } from '../rules/calc';
 import { ABILITIES, SKILLS } from '../rules/srd';
 import { L, T } from '../i18n';
 import { validate } from '../rules/flags';
@@ -123,7 +123,7 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
               ))}
             </div>
             <ul className="import-facts">
-              <li>{T('CA', 'AC')} {armorClass(result.char).value} · {T('PG', 'HP')} {result.char.hp.current}/{result.char.hp.max} · {T('Velocidad', 'Speed')} {result.char.speed}</li>
+              <li>{T('CA', 'AC')} {armorClass(result.char).value} · {T('PG', 'HP')} {result.char.hp.current}/{maxHp(result.char)} · {T('Velocidad', 'Speed')} {result.char.speed}</li>
               <li>{T('Competencias en habilidades', 'Skill proficiencies')}: {SKILLS.filter((s) => result.char.skillProf[s.id]).map((s) => L(s.name)).join(', ') || '—'}</li>
               <li>{T('Armas', 'Weapons')}: {result.char.attacks.map((a) => a.name).join(', ') || '—'}</li>
               <li>{T('Conjuros', 'Spells')}: {result.char.spells.length} · {T('Rasgos', 'Features')}: {result.char.features.length}</li>

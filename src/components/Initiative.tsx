@@ -6,7 +6,7 @@ import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordi
 import { CSS } from '@dnd-kit/utilities';
 import { useChar, useStore } from '../store';
 import type { InitEntry } from '../types';
-import { fmt, initiativeBonus, rollContext } from '../rules/calc';
+import { fmt, initiativeBonus, maxHp, rollContext } from '../rules/calc';
 import { uid } from '../rules/factory';
 import { Modal, NumberInput } from './common';
 import { T } from '../i18n';
@@ -112,7 +112,7 @@ export function InitiativeTracker() {
           <div className="bubbles">
             {order.map((e, i) => (
               <Bubble key={e.id} entry={e} index={i} active={i === c.combat.turn} name={nameOf(e) || T('Sin nombre', 'Unnamed')} onEdit={() => (e.kind === 'self' ? setPrompt(true) : setEdit(e))}
-                hp={e.kind === 'self' ? `${c.hp.current}/${c.hp.max}${c.hp.temp ? ` +${c.hp.temp}` : ''}` : entryHp(e).text} />
+                hp={e.kind === 'self' ? `${c.hp.current}/${maxHp(c)}${c.hp.temp ? ` +${c.hp.temp}` : ''}` : entryHp(e).text} />
             ))}
           </div>
         </SortableContext>
@@ -259,7 +259,7 @@ function ActionModal({ actor, kind, onClose }: { actor: InitEntry; kind: ActKind
   const title = kind === 'hit' ? T(`${nameOf(actor)} pega a…`, `${nameOf(actor)} hits…`) : kind === 'heal' ? T(`${nameOf(actor)} cura a…`, `${nameOf(actor)} heals…`) : T(`${nameOf(actor)} recibe daño`, `${nameOf(actor)} takes damage`);
   const chip = (e: InitEntry) => (
     <button key={e.id} className={`target-chip ${e.kind} ${target === e.id ? 'on' : ''}`} onClick={() => setTarget(e.id)}>
-      {e.kind === 'self' ? '⭐' : e.kind === 'enemy' ? '👹' : '🛡️'} {nameOf(e) || '?'} <small>{e.kind === 'self' ? `${c.hp.current}/${c.hp.max}` : entryHp(e).text}</small>
+      {e.kind === 'self' ? '⭐' : e.kind === 'enemy' ? '👹' : '🛡️'} {nameOf(e) || '?'} <small>{e.kind === 'self' ? `${c.hp.current}/${maxHp(c)}` : entryHp(e).text}</small>
     </button>
   );
   return (

@@ -34,3 +34,14 @@ describe('efectos del combate', () => {
     expect(diffCombatFx(r.memo, [], [{ id: 'g1', state: 'hurt' }, { id: 'g2', state: 'down' }], 'g3').events).toEqual([]);
   });
 });
+
+describe('efectos que llegan tarde', () => {
+  it('no se repite lo que pasó más de 30 s antes que lo último del registro (al revelar o reconectar)', () => {
+    const old: LogEvent = { id: 'h', at: 1_000, round: 1, kind: 'hit', targetId: 'pc', amount: 7 };
+    const reveal: LogEvent = { id: 'r', at: 130_000, round: 2, kind: 'reveal', targetId: 'lobo' };
+    const now: LogEvent = { id: 'h2', at: 125_000, round: 2, kind: 'hit', targetId: 'pc', amount: 3 };
+    const first = diffCombatFx(newCombatFxMemo(), [], [{ id: 'pc', state: 'hurt' }]);
+    const r = diffCombatFx(first.memo, [old, now, reveal], [{ id: 'pc', state: 'hurt' }]);
+    expect(r.events).toEqual([{ target: 'pc', kind: 'hit', amount: 3 }]);
+  });
+});
